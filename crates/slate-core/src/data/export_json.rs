@@ -147,6 +147,7 @@ fn load_schedule(conn: &Connection) -> CoreResult<ScheduleDoc> {
                     start: b.start,
                     end: b.end,
                     label: b.label,
+                    color: Some(b.color.as_str().to_string()),
                 })
                 .collect();
             templates.push(TemplateDoc {
@@ -163,7 +164,7 @@ fn load_schedule(conn: &Connection) -> CoreResult<ScheduleDoc> {
                LEFT JOIN schedule_templates t ON t.id = w.template_id ORDER BY w.week_monday",
         )?;
         let mut bst = conn.prepare(
-            "SELECT date, start_time, end_time, label FROM week_blocks
+            "SELECT date, start_time, end_time, label, color FROM week_blocks
               WHERE week_monday = ?1 ORDER BY date, start_time, end_time, id",
         )?;
         let mut rows = st.query([])?;
@@ -176,6 +177,7 @@ fn load_schedule(conn: &Connection) -> CoreResult<ScheduleDoc> {
                         start: b.get(1)?,
                         end: b.get(2)?,
                         label: b.get(3)?,
+                        color: Some(b.get(4)?),
                     })
                 })?
                 .collect::<Result<_, _>>()?;

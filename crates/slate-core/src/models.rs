@@ -525,7 +525,7 @@ pub struct DayDetail {
     pub stat: DayStat,
     pub occurrences: Vec<Occurrence>,
     pub completed_that_day: Vec<Occurrence>,
-    /// Schedule commitments starting on this calendar date.
+    /// Schedule commitments running on this calendar date (incl. an overnight one from the day before).
     pub commitments: Vec<ScheduleBlock>,
 }
 
@@ -840,6 +840,18 @@ pub struct ChangeEvent {
 
 // ---------------------------------------------------------------- personal schedule
 
+str_enum!(
+    /// Colour of a schedule event (shift, class, ...). `slate` is the neutral default.
+    EventColor { Slate = "slate", Pink = "pink", Blue = "blue", Green = "green", Yellow = "yellow", Purple = "purple", Orange = "orange" }
+);
+
+#[allow(clippy::derivable_impls)] // the enum comes from `str_enum!`, which has no derive slot
+impl Default for EventColor {
+    fn default() -> Self {
+        Self::Slate
+    }
+}
+
 /// One block of time in a template (weekday-based). Times "HH:MM"; end <= start = past midnight.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -850,6 +862,8 @@ pub struct BlockInput {
     pub start: String,
     pub end: String,
     pub label: String,
+    #[serde(default)]
+    pub color: EventColor,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -861,6 +875,8 @@ pub struct TemplateBlock {
     pub start: String,
     pub end: String,
     pub label: String,
+    #[serde(default)]
+    pub color: EventColor,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -886,6 +902,8 @@ pub struct ScheduleBlock {
     pub start: String,
     pub end: String,
     pub label: String,
+    #[serde(default)]
+    pub color: EventColor,
     /// Absolute instants (resolved in the local zone; end on the next day for overnight blocks).
     pub start_utc: DateTime<Utc>,
     pub end_utc: DateTime<Utc>,

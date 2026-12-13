@@ -127,7 +127,8 @@
     border: 0; background: transparent; color: inherit; text-align: left;
     padding: 4px 8px 4px 4px; border-radius: 4px; line-height: 1.35;
   }
-  .pm-item:hover:not(:disabled), .pm-item:focus-visible { background: var(--menu-hover, rgba(0, 0, 0, 0.07)); outline: none; }
+  .pm-item:hover:not(:disabled), .pm-item:focus-visible { background: var(--menu-hover, rgba(0, 0, 0, 0.07)); }
+  .pm-item:focus-visible { outline: 2px solid var(--menu-fg, #1f1f1f); outline-offset: -2px; }
   .pm-item:disabled { opacity: 0.45; }
   .pm-check { width: 14px; display: inline-flex; justify-content: center; flex: none; }
   .pm-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

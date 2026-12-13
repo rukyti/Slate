@@ -8,6 +8,7 @@
   import "../../styles/widget.css";
   import { onMount, tick } from "svelte";
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+  import { zoom } from "../../utils/zoom";
   import { api } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
   import PixelIcon from "../../components/PixelIcon.svelte";
@@ -57,13 +58,15 @@
     if (Math.abs(h - lastH) < 4) return;
     lastH = h;
     try {
-      getCurrentWindow().setSize(new LogicalSize(window.innerWidth, h)).catch(() => {});
+      const size = new LogicalSize(Math.round(zoom.toWindowPx(window.innerWidth)), Math.ceil(zoom.toWindowPx(h)));
+      getCurrentWindow().setSize(size).catch(() => {});
     } catch { /* not inside Tauri */ }
   }
 
   onMount(() => {
     const cleanups: (() => void)[] = [];
     settings.start().catch(() => {}).finally(() => (ready = true));
+    cleanups.push(zoom.subscribe(() => { lastH = 0; fitWindow(); }));
     cleanups.push(watchColorScheme((d) => (prefersDark = d)));
 
     let blurTimer: ReturnType<typeof setTimeout> | null = null;

@@ -1,6 +1,6 @@
 // Pure helpers for the personal schedule: ISO-week dates, block validation, week-grid layout,
 // deadline placement and due-date helpers used by the task editor and the widget.
-import type { BlockInput, Conflict, Occurrence, ScheduleBlock, Section, TemplateBlock, WeekSchedule } from "../../types";
+import type { BlockInput, Conflict, EventColor, Occurrence, ScheduleBlock, Section, TemplateBlock, WeekSchedule } from "../../types";
 import { parseDate, toDateString } from "../../utils/format";
 
 export const DAY_MIN = 24 * 60;
@@ -9,6 +9,23 @@ export const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] a
 export const WEEKDAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// ---- event colours ----------------------------------------------------------------------------
+
+/** Event colours in picker order; `swatch` is the block fill, `edge` its left border. */
+export const EVENT_COLORS: { value: EventColor; label: string; swatch: string; edge: string }[] = [
+  { value: "slate", label: "Slate", swatch: "var(--scr-3)", edge: "var(--ink)" },
+  { value: "pink", label: "Pink", swatch: "#F2C9D8", edge: "#B0476F" },
+  { value: "blue", label: "Blue", swatch: "#C6DAF2", edge: "#3E6EA8" },
+  { value: "green", label: "Green", swatch: "#CBE5C4", edge: "#4A8A3E" },
+  { value: "yellow", label: "Yellow", swatch: "#F4E3A6", edge: "#9C7A12" },
+  { value: "purple", label: "Purple", swatch: "#DCCDF0", edge: "#6E4FA3" },
+  { value: "orange", label: "Orange", swatch: "#F5D2B3", edge: "#B0601E" },
+];
+
+export function eventColor(c: EventColor | null | undefined) {
+  return EVENT_COLORS.find((e) => e.value === c) ?? EVENT_COLORS[0];
+}
 
 // ---- dates -------------------------------------------------------------------------------------
 
@@ -66,17 +83,17 @@ export function isOvernight(start: string, end: string): boolean {
 // ---- blocks ------------------------------------------------------------------------------------
 
 export function toInputs(blocks: (ScheduleBlock | TemplateBlock | BlockInput)[]): BlockInput[] {
-  return blocks.map((b) => ({ weekday: b.weekday, start: b.start, end: b.end, label: b.label }));
+  return blocks.map((b) => ({ weekday: b.weekday, start: b.start, end: b.end, label: b.label, color: b.color ?? "slate" }));
 }
 
 export function sortInputs(blocks: BlockInput[]): BlockInput[] {
   return [...blocks].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start) || a.label.localeCompare(b.label));
 }
 
-/** One block per selected weekday (bit0 = Monday) — the "Add shift" helper. */
-export function shiftBlocks(weekdayMask: number, start: string, end: string, label: string): BlockInput[] {
+/** One block per selected weekday (bit0 = Monday): the "Add event" helper. */
+export function shiftBlocks(weekdayMask: number, start: string, end: string, label: string, color: EventColor = "slate"): BlockInput[] {
   const out: BlockInput[] = [];
-  for (let wd = 0; wd < 7; wd++) if (weekdayMask & (1 << wd)) out.push({ weekday: wd, start, end, label: label.trim() });
+  for (let wd = 0; wd < 7; wd++) if (weekdayMask & (1 << wd)) out.push({ weekday: wd, start, end, label: label.trim(), color });
   return out;
 }
 
@@ -114,6 +131,7 @@ export interface Segment {
   label: string;
   start: string;
   end: string;
+  color: EventColor;
   /** Continues past midnight into the next day. */
   continuesNext: boolean;
   /** Continued from the previous day (overnight block). */
@@ -129,7 +147,8 @@ export interface WeekLayout {
 }
 
 /**
- * Splits blocks into per-day segments (overnight blocks continue on the next day), assigns
+ * Splits blocks into per-day segments (overnight blocks continue on the next day; pass the
+ * previous Sunday's blocks too so a Sunday-night event shows on Monday), assigns
  * side-by-side lanes for overlaps and picks the visible hour range (06:00–24:00, expanded to fit).
  */
 export function layoutWeek(monday: string, blocks: ScheduleBlock[], minStartHour = 6): WeekLayout {
@@ -139,7 +158,7 @@ export function layoutWeek(monday: string, blocks: ScheduleBlock[], minStartHour
     if (!isTime(b.start) || !isTime(b.end)) return;
     const s = toMinutes(b.start), e = toMinutes(b.end);
     const overnight = e <= s;
-    const base = { label: b.label, start: b.start, end: b.end };
+    const base = { label: b.label, start: b.start, end: b.end, color: b.color ?? "slate" };
     if (day >= 0 && day <= 6) {
       segs.push({ ...base, key: `${i}a`, day, startMin: s, endMin: overnight ? DAY_MIN : e, continuesNext: overnight && e > 0, continuedFrom: false });
     }

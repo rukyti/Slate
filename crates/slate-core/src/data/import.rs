@@ -13,7 +13,8 @@ use crate::error::{CoreError, CoreResult};
 use chrono::NaiveDate;
 
 use crate::models::{
-    BackupKind, BlockInput, EventKind, Frequency, ImportReport, NoteColor, Outcome, Section,
+    BackupKind, BlockInput, EventColor, EventKind, Frequency, ImportReport, NoteColor, Outcome,
+    Section,
 };
 use crate::notes;
 use crate::schedule;
@@ -289,6 +290,11 @@ fn validate_schedule(doc: &ScheduleDoc) -> CoreResult<ParsedSchedule> {
                 start: b.start.clone(),
                 end: b.end.clone(),
                 label: b.label.clone(),
+                color: b
+                    .color
+                    .as_deref()
+                    .and_then(EventColor::parse)
+                    .unwrap_or_default(),
             });
         }
         let blocks = schedule::validate_blocks(blocks).map_err(|e| schedule_err(&p, e))?;
@@ -323,6 +329,11 @@ fn validate_schedule(doc: &ScheduleDoc) -> CoreResult<ParsedSchedule> {
                 start: b.start.clone(),
                 end: b.end.clone(),
                 label: b.label.clone(),
+                color: b
+                    .color
+                    .as_deref()
+                    .and_then(EventColor::parse)
+                    .unwrap_or_default(),
             });
         }
         let blocks = schedule::validate_blocks(blocks).map_err(|e| schedule_err(&p, e))?;

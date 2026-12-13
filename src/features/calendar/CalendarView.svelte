@@ -4,7 +4,7 @@
   import { api, onChange } from "../../services/api";
   import type { CalendarMonth, DayDetail, DayStat, Occurrence } from "../../types";
   import { settings } from "../../stores/settings.svelte";
-  import { formatBlock, formatDate, formatLongDate, parseDate, toDateString } from "../../utils/format";
+  import { formatBlockOn, formatDate, formatLongDate, parseDate, toDateString } from "../../utils/format";
   import Icon from "../../components/Icon.svelte";
   import { pct } from "../../components/charts/charts";
   import StatusPill from "../history/StatusPill.svelte";
@@ -47,12 +47,19 @@
     }
   }
 
+  function nextDate(d: string): string {
+    const x = parseDate(d);
+    x.setDate(x.getDate() + 1);
+    return toDateString(x);
+  }
+
   // Days with schedule commitments (one call per visible grid; the schedule is advisory, so errors are ignored).
   async function loadCommitments(from: string, to: string) {
     const my = ++commitToken;
     try {
       const blocks = await api.commitmentsBetween(from, to);
-      if (my === commitToken) commitDates = new Set((blocks ?? []).map((b) => b.date));
+      // An overnight event also marks the next day (where it ends), e.g. Sun 20:00-Mon 09:00.
+      if (my === commitToken) commitDates = new Set((blocks ?? []).flatMap((b) => (b.end <= b.start && b.end !== "00:00" ? [b.date, nextDate(b.date)] : [b.date])));
     } catch {
       if (my === commitToken) commitDates = new Set();
     }
@@ -200,7 +207,7 @@
           <h3>Schedule <span class="muted">{detail.commitments.length}</span></h3>
           <ul class="day-list day-commitments">
             {#each detail.commitments as b, i (i)}
-              <li><span>{formatBlock(b)}</span>{#if b.end <= b.start}<span class="muted small">(ends next day)</span>{/if}</li>
+              <li><span>{formatBlockOn(b, detail.date)}</span>{#if b.date < detail.date}<span class="muted small">(from the day before)</span>{:else if b.end <= b.start}<span class="muted small">(ends next day)</span>{/if}</li>
             {/each}
           </ul>
         {/if}

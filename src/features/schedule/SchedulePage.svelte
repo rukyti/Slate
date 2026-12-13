@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, onChange } from "../../services/api";
-  import type { BlockInput, ScheduleTemplate, WeekAgenda } from "../../types";
+  import type { BlockInput, ScheduleBlock, ScheduleTemplate, WeekAgenda } from "../../types";
   import { settings } from "../../stores/settings.svelte";
   import { formatDate, formatHm, formatTime } from "../../utils/format";
   import Icon from "../../components/Icon.svelte";
@@ -14,7 +14,7 @@
   import BlockEditor from "./BlockEditor.svelte";
   import { nav } from "../dashboard/nav.svelte";
   import {
-    addDays, dueProductivityDate, isoMonday, layoutWeek, placeDeadlines, relativeDays, seriousConflicts, sortInputs,
+    addDays, dueProductivityDate, eventColor, isoMonday, layoutWeek, placeDeadlines, relativeDays, seriousConflicts, sortInputs,
     sourceLabel, toInputs, todayString, validateBlocks, WEEKDAY_SHORT, type BlockErrors,
   } from "./scheduleModel";
 
@@ -31,6 +31,8 @@
   let today = $state(todayString());
   let monday = $state(isoMonday(nav.date ?? todayString()));
   let agenda = $state<WeekAgenda | null>(null);
+  /** Overnight events from the Sunday before this week (they spill into Monday). */
+  let carryIn = $state<{ monday: string; blocks: ScheduleBlock[] }>({ monday: "", blocks: [] });
   let templates = $state<ScheduleTemplate[]>([]);
   let error = $state<string | null>(null);
   let dlg = $state<Dlg | null>(null);
@@ -41,7 +43,7 @@
 
   const resetTime = $derived(settings.value?.general.dailyResetTime ?? "00:00");
   const week = $derived(agenda && agenda.schedule.weekMonday === monday ? agenda : null);
-  const layout = $derived(layoutWeek(monday, week?.schedule.blocks ?? []));
+  const layout = $derived(layoutWeek(monday, [...(carryIn.monday === monday ? carryIn.blocks : []), ...(week?.schedule.blocks ?? [])]));
   const marks = $derived(placeDeadlines(monday, week?.deadlines ?? [], resetTime));
   const hours = $derived(Array.from({ length: layout.endHour - layout.startHour }, (_, i) => layout.startHour + i));
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
@@ -52,9 +54,14 @@
     const my = ++token;
     today = todayString();
     try {
-      const [a, t] = await Promise.all([api.weekAgenda(monday), api.listTemplates()]);
+      const prevSunday = addDays(monday, -1);
+      const [a, t, prev] = await Promise.all([
+        api.weekAgenda(monday), api.listTemplates(),
+        api.commitmentsBetween(prevSunday, prevSunday).catch(() => [] as ScheduleBlock[]),
+      ]);
       if (my !== token) return;
       agenda = a;
+      carryIn = { monday, blocks: prev ?? [] };
       templates = t;
       error = null;
     } catch (e) {
@@ -195,7 +202,8 @@
           {#each hours as h (h)}<span class="sch-line" style:top="{(h - layout.startHour) * HOUR_PX}px"></span>{/each}
           {#each layout.segments.filter((s) => s.day === i) as s (s.key)}
             <div class="sch-block" class:cont-next={s.continuesNext} class:cont-prev={s.continuedFrom}
-              style={segStyle(s.startMin, s.endMin, s.lane, s.lanes)} title="{s.label} {formatHm(s.start)}–{formatHm(s.end)}">
+              style={segStyle(s.startMin, s.endMin, s.lane, s.lanes)} style:--swatch={eventColor(s.color).swatch} style:--edge={eventColor(s.color).edge}
+              title="{s.label} {formatHm(s.start)}–{formatHm(s.end)}{s.continuedFrom ? ' (from the day before)' : ''}{s.color !== 'slate' ? ` · ${eventColor(s.color).label}` : ''}">
               <span class="sch-block-label">{s.label}</span>
               <span class="sch-block-time">{s.continuedFrom ? "…" : ""}{formatHm(s.start)}–{formatHm(s.end)}{s.continuesNext ? " →" : ""}</span>
             </div>

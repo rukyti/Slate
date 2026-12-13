@@ -138,7 +138,7 @@
         {@const preview = notePreview(n)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <li class="nl-row" class:archived onclick={() => onRowClick(n)} data-note-id={n.id}>
-          <span class="nl-chip" style:background={NOTE_SWATCH[n.color]} title={NOTE_COLOR_LABEL[n.color]}></span>
+          <span class="nl-chip" style:background={NOTE_SWATCH[n.color]} title={NOTE_COLOR_LABEL[n.color]} role="img" aria-label="{NOTE_COLOR_LABEL[n.color]} note"></span>
           <span class="nl-main">
             {#if archived}
               <span class="nl-title" class:untitled={!n.title.trim()}>{title}</span>

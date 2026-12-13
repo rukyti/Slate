@@ -27,9 +27,10 @@ fn b(weekday: u8, start: &str, end: &str, label: &str) -> BlockInput {
         start: start.into(),
         end: end.into(),
         label: label.into(),
+        color: Default::default(),
     }
 }
-/// The user's example: work Friday, Saturday and Sunday.
+/// Example: work Friday, Saturday and Sunday.
 fn work_weekends() -> Vec<BlockInput> {
     vec![
         b(4, "07:00", "15:00", "Work"),
@@ -415,11 +416,11 @@ fn overnight_blocks_end_the_next_day() {
         c[0].message,
         "Due 05:00 Mon falls during Night (22:00\u{2013}06:00)"
     );
-    // Date-only deadline on Monday: the Sunday-night block started the day before.
-    assert!(s
-        .check_deadline(day(2026, 12, 14), None)
-        .unwrap()
-        .is_empty());
+    // Date-only deadline on Monday: the Sunday-night block runs into Monday morning.
+    assert_eq!(
+        kinds(&s.check_deadline(day(2026, 12, 14), None).unwrap()),
+        vec![ConflictKind::SameDay]
+    );
 }
 
 #[test]
@@ -826,4 +827,37 @@ fn migration_v1_to_v2_keeps_existing_data() {
     s.save_template(None, "Work".into(), work_weekends(), true)
         .unwrap();
     assert_eq!(s.week_schedule(day(2026, 12, 12)).unwrap().blocks.len(), 3);
+}
+
+#[test]
+fn overnight_sunday_shift_carries_into_next_weeks_monday() {
+    let (mut s, _) = setup(at(2026, 12, 12, 10, 0));
+    let mut night = b(6, "20:00", "09:00", "Shift");
+    night.color = crate::models::EventColor::Pink;
+    s.set_week_blocks(day(2026, 12, 14), vec![night]).unwrap();
+    // Sunday 20 Dec 20:00 -> Monday 21 Dec 09:00 (next ISO week).
+    let sun = s.commitments_on(day(2026, 12, 20)).unwrap();
+    assert_eq!(sun.len(), 1);
+    let mon = s.commitments_on(day(2026, 12, 21)).unwrap();
+    assert_eq!(mon.len(), 1, "Monday shows the shift that ends at 09:00");
+    assert_eq!(mon[0].date, day(2026, 12, 20));
+    assert_eq!(mon[0].end, "09:00");
+    assert_eq!(mon[0].color, crate::models::EventColor::Pink);
+    assert!(s.commitments_on(day(2026, 12, 22)).unwrap().is_empty());
+    // A Monday 08:00 deadline falls inside it.
+    let c = s
+        .check_deadline(day(2026, 12, 21), Some("08:00".into()))
+        .unwrap();
+    assert_eq!(kinds(&c), vec![ConflictKind::Overlaps]);
+    // The colour survives a round trip through the stored week.
+    let w = s.week_schedule(day(2026, 12, 14)).unwrap();
+    assert_eq!(w.blocks[0].color, crate::models::EventColor::Pink);
+}
+
+#[test]
+fn block_ending_at_midnight_does_not_touch_next_day() {
+    let (mut s, _) = setup(at(2026, 12, 12, 10, 0));
+    s.set_week_blocks(day(2026, 12, 14), vec![b(0, "18:00", "00:00", "Evening")])
+        .unwrap();
+    assert!(s.commitments_on(day(2026, 12, 15)).unwrap().is_empty());
 }

@@ -82,7 +82,7 @@ impl Store {
         }
         Ok(WidgetView {
             // Commitments starting on the calendar date of the current productivity day.
-            commitments_today: planner.blocks_on(env.today)?,
+            commitments_today: planner.blocks_during(env.today)?,
             productivity_date: env.today,
             generated_utc: env.now,
             sections,

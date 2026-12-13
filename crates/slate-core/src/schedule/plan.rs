@@ -7,7 +7,9 @@ use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::{CoreError, CoreResult};
-use crate::models::{BlockInput, Id, ScheduleBlock, ScheduleTemplate, TemplateBlock, WeekSource};
+use crate::models::{
+    BlockInput, EventColor, Id, ScheduleBlock, ScheduleTemplate, TemplateBlock, WeekSource,
+};
 use crate::time::{fmt_date, parse_date, parse_hhmm, DayContext};
 
 pub(crate) const MAX_NAME: usize = 60;
@@ -80,6 +82,7 @@ pub(crate) fn validate_blocks(blocks: Vec<BlockInput>) -> CoreResult<Vec<BlockIn
             start: hhmm(start),
             end: hhmm(end),
             label: label.to_string(),
+            color: b.color,
         });
     }
     out.sort_by(|a, b| (a.weekday, &a.start, &a.end).cmp(&(b.weekday, &b.start, &b.end)));
@@ -94,9 +97,23 @@ pub(crate) struct RawBlock {
     pub start: String,
     pub end: String,
     pub label: String,
+    pub color: EventColor,
+}
+
+/// Stored colour text to `EventColor` (unknown values fall back to the default).
+pub(crate) fn color_of(s: &str) -> EventColor {
+    EventColor::parse(s).unwrap_or_default()
 }
 
 impl RawBlock {
+    /// True when the block runs past midnight into the next calendar day.
+    pub fn overnight(&self) -> bool {
+        match (parse_hhmm(&self.start), parse_hhmm(&self.end)) {
+            (Some(s), Some(e)) => e <= s && e != NaiveTime::MIN,
+            _ => false,
+        }
+    }
+
     pub fn resolve(&self, ctx: &DayContext) -> ScheduleBlock {
         // Stored values are validated; fall back to midnight defensively.
         let st = parse_hhmm(&self.start).unwrap_or(NaiveTime::MIN);
@@ -116,6 +133,7 @@ impl RawBlock {
             start: self.start.clone(),
             end: self.end.clone(),
             label: self.label.clone(),
+            color: self.color,
             start_utc,
             end_utc,
         }
@@ -126,7 +144,7 @@ impl RawBlock {
 
 pub(crate) fn load_template_blocks(conn: &Connection, id: Id) -> CoreResult<Vec<TemplateBlock>> {
     let mut st = conn.prepare_cached(
-        "SELECT id, weekday, start_time, end_time, label FROM template_blocks
+        "SELECT id, weekday, start_time, end_time, label, color FROM template_blocks
           WHERE template_id = ?1 ORDER BY weekday, start_time, end_time, id",
     )?;
     let rows = st.query_map([id], |r| {
@@ -136,6 +154,7 @@ pub(crate) fn load_template_blocks(conn: &Connection, id: Id) -> CoreResult<Vec<
             start: r.get(2)?,
             end: r.get(3)?,
             label: r.get(4)?,
+            color: color_of(&r.get::<_, String>(5)?),
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -194,10 +213,17 @@ pub(crate) fn insert_template_blocks(
     blocks: &[BlockInput],
 ) -> CoreResult<()> {
     let mut st = conn.prepare_cached(
-        "INSERT INTO template_blocks(template_id, weekday, start_time, end_time, label) VALUES(?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO template_blocks(template_id, weekday, start_time, end_time, label, color) VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
     for b in blocks {
-        st.execute(params![template_id, b.weekday, b.start, b.end, b.label])?;
+        st.execute(params![
+            template_id,
+            b.weekday,
+            b.start,
+            b.end,
+            b.label,
+            b.color.as_str()
+        ])?;
     }
     Ok(())
 }
@@ -218,11 +244,18 @@ pub(crate) fn write_week(
     )?;
     conn.execute("DELETE FROM week_blocks WHERE week_monday = ?1", [&m])?;
     let mut st = conn.prepare_cached(
-        "INSERT INTO week_blocks(week_monday, date, start_time, end_time, label) VALUES(?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO week_blocks(week_monday, date, start_time, end_time, label, color) VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
     for b in blocks {
         let date = monday + Duration::days(b.weekday as i64);
-        st.execute(params![m, fmt_date(date), b.start, b.end, b.label])?;
+        st.execute(params![
+            m,
+            fmt_date(date),
+            b.start,
+            b.end,
+            b.label,
+            b.color.as_str()
+        ])?;
     }
     Ok(())
 }
@@ -270,7 +303,7 @@ impl<'a> Planner<'a> {
             .optional()?;
         if let Some((template_id, template_name)) = row {
             let mut st = self.conn.prepare_cached(
-                "SELECT id, date, start_time, end_time, label FROM week_blocks
+                "SELECT id, date, start_time, end_time, label, color FROM week_blocks
                   WHERE week_monday = ?1 ORDER BY date, start_time, end_time, id",
             )?;
             let rows = st.query_map([&m], |r| {
@@ -280,17 +313,19 @@ impl<'a> Planner<'a> {
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
                     r.get::<_, String>(4)?,
+                    r.get::<_, String>(5)?,
                 ))
             })?;
             let mut blocks = Vec::new();
             for row in rows {
-                let (id, date, start, end, label) = row?;
+                let (id, date, start, end, label, color) = row?;
                 blocks.push(RawBlock {
                     id: Some(id),
                     date: parse_date(&date)?,
                     start,
                     end,
                     label,
+                    color: color_of(&color),
                 });
             }
             let source = if template_id.is_some() {
@@ -319,6 +354,7 @@ impl<'a> Planner<'a> {
                         start: b.start.clone(),
                         end: b.end.clone(),
                         label: b.label.clone(),
+                        color: b.color,
                     })
                     .collect(),
             },
@@ -350,6 +386,24 @@ impl<'a> Planner<'a> {
             .filter(|b| b.date == d)
             .map(|b| b.resolve(&ctx))
             .collect();
+        sort_blocks(&mut v);
+        Ok(v)
+    }
+
+    /// Resolved commitments that run during calendar date `d`: those starting on `d` plus
+    /// overnight ones from the day before that end after midnight (e.g. Sun 20:00-Mon 09:00
+    /// shows on Monday too). Sorted by start.
+    pub fn blocks_during(&mut self, d: NaiveDate) -> CoreResult<Vec<ScheduleBlock>> {
+        let ctx = self.ctx;
+        let prev = d - Duration::days(1);
+        let mut v: Vec<ScheduleBlock> = self
+            .week(prev)?
+            .blocks
+            .iter()
+            .filter(|b| b.date == prev && b.overnight())
+            .map(|b| b.resolve(&ctx))
+            .collect();
+        v.extend(self.blocks_on(d)?);
         sort_blocks(&mut v);
         Ok(v)
     }

@@ -116,12 +116,18 @@
     root.style.colorScheme = theme;
     root.dataset.lcd = a?.lcdTint ?? "sage";
     root.dataset.texture = a?.pixelTexture ?? "subtle";
+    root.dataset.fontSize = a?.fontSize ?? "medium";
     root.dataset.animations = settings.value?.appearance.animations === false ? "off" : "on";
   });
   $effect.pre(() => {
     const g = settings.value?.general;
     if (g) setFormatPrefs({ time: g.timeFormat, date: g.dateFormat });
   });
+
+  function skipToContent(e: MouseEvent) {
+    e.preventDefault();
+    document.getElementById("content")?.focus();
+  }
 
   function onGlobalKey(e: KeyboardEvent) {
     if (phase !== "ready") return;
@@ -145,6 +151,7 @@
   <Recovery {info} error={bootError} />
 {:else if phase === "ready"}
   <div class="master" class:narrow>
+    <a class="skip-link" href="#content" onclick={skipToContent}>Skip to content</a>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="titlebar" data-tauri-drag-region="deep" ondblclick={onTitleDblClick}>
       <span class="wordmark"><PixelIcon name="logo" size={18} /><span>Slate</span></span>
@@ -167,7 +174,7 @@
 
     <div class="master-body">
       <Sidebar collapsed={narrow} bind:this={sidebar} />
-      <main class="content" id="content">
+      <main class="content" id="content" tabindex="-1">
         {#key fmtKey}
           {#if nav.view === "overview"}<Overview />
           {:else if nav.view === "schedule"}<SchedulePage />

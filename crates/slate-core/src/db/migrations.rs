@@ -29,9 +29,14 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "notes",
         sql: include_str!("../../migrations/0003_notes.sql"),
     },
+    Migration {
+        version: 4,
+        name: "event_colors",
+        sql: include_str!("../../migrations/0004_event_colors.sql"),
+    },
 ];
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 4;
 
 pub(crate) fn run(conn: &mut Connection, now: DateTime<Utc>) -> CoreResult<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_utc TEXT NOT NULL);")?;

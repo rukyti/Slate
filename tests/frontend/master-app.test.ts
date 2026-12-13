@@ -141,6 +141,17 @@ describe("MasterApp", () => {
     expect(await screen.findByRole("heading", { name: "Search results" })).toBeTruthy();
   });
 
+  it("has a skip link to the main content and applies the text size", async () => {
+    render(MasterApp);
+    const skip = await screen.findByRole("link", { name: "Skip to content" });
+    const main = document.getElementById("content")!;
+    expect(main.tagName).toBe("MAIN");
+    expect(skip.compareDocumentPosition(screen.getByRole("navigation", { name: "Main" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await fireEvent.click(skip);
+    expect(document.activeElement).toBe(main);
+    await waitFor(() => expect(document.documentElement.dataset.fontSize).toBe("medium"));
+  });
+
   it("parses views from hashes and aliases", () => {
     expect(parseView("#/calendar")).toBe("calendar");
     expect(parseView("#tasks")).toBe("tasks");

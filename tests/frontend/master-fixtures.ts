@@ -53,16 +53,16 @@ export function occ(id: number, o: Partial<Occurrence> = {}): Occurrence {
 
 // ---- schedule fixtures (week of Mon 2026-12-07)
 export function block(date: string, weekday: number, start: string, end: string, label: string, id: number | null = null): ScheduleBlock {
-  return { id, date, weekday, start, end, label, startUtc: `${date}T${start}:00Z`, endUtc: `${date}T${end}:00Z` };
+  return { id, date, weekday, start, end, label, color: "slate", startUtc: `${date}T${start}:00Z`, endUtc: `${date}T${end}:00Z` };
 }
 
 export const templatesFixture = (): ScheduleTemplate[] => [
   { id: 1, name: "Work weeks", isDefault: true, blocks: [
-    { id: 11, weekday: 4, start: "07:00", end: "15:00", label: "Work" },
-    { id: 12, weekday: 5, start: "07:00", end: "15:00", label: "Work" },
-    { id: 13, weekday: 6, start: "07:00", end: "15:00", label: "Work" },
+    { id: 11, weekday: 4, start: "07:00", end: "15:00", label: "Work", color: "slate" },
+    { id: 12, weekday: 5, start: "07:00", end: "15:00", label: "Work", color: "slate" },
+    { id: 13, weekday: 6, start: "07:00", end: "15:00", label: "Work", color: "slate" },
   ] },
-  { id: 2, name: "Uni weeks", isDefault: false, blocks: [{ id: 21, weekday: 0, start: "09:00", end: "12:00", label: "Lectures" }] },
+  { id: 2, name: "Uni weeks", isDefault: false, blocks: [{ id: 21, weekday: 0, start: "09:00", end: "12:00", label: "Lectures", color: "slate" }] },
 ];
 
 export function weekFixture(o: Partial<WeekSchedule> = {}): WeekSchedule {

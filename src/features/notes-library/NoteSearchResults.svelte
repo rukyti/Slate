@@ -51,7 +51,7 @@
         {@const preview = notePreview(n).replace(/\n/g, " · ")}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <li class="hist-row nl-search-row" onclick={() => open(n)}>
-          <span class="nl-chip" style:background={NOTE_SWATCH[n.color]} title={NOTE_COLOR_LABEL[n.color]}></span>
+          <span class="nl-chip" style:background={NOTE_SWATCH[n.color]} title={NOTE_COLOR_LABEL[n.color]} role="img" aria-label="{NOTE_COLOR_LABEL[n.color]} note"></span>
           <button type="button" class="cell-link hist-title" class:untitled={!n.title.trim()} title="Open on desktop"
             onclick={(e) => { e.stopPropagation(); void open(n); }}>{noteTitle(n)}</button>
           {#if preview}<span class="hist-note">{preview}</span>{/if}

@@ -5,10 +5,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mount } from "svelte";
 import "./styles/base.css";
 import "./styles/lcd.css";
+import { zoom } from "./utils/zoom";
 
 const label = getCurrentWindow().label;
 const target = document.getElementById("app")!;
 document.documentElement.dataset.window = label;
+zoom.install(label);
 
 async function boot() {
   if (label === "master") {

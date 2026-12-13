@@ -5,6 +5,6 @@ import type { ScheduleBlock } from "./ScheduleBlock";
 
 export type DayDetail = { date: string, stat: DayStat, occurrences: Array<Occurrence>, completedThatDay: Array<Occurrence>, 
 /**
- * Schedule commitments starting on this calendar date.
+ * Schedule commitments running on this calendar date (incl. an overnight one from the day before).
  */
 commitments: Array<ScheduleBlock>, };

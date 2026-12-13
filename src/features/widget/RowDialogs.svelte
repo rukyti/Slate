@@ -58,7 +58,7 @@
         <input class="dlg-input" type="date" aria-label="Date" bind:value={date} min={toDateString(new Date())} data-autofocus />
         <input class="dlg-input" type="time" aria-label="Time" bind:value={time} />
       </div>
-      <input class="dlg-input" placeholder="Note (optional)" maxlength="200" bind:value={text} />
+      <input class="dlg-input" aria-label="Note (optional)" placeholder="Note (optional)" maxlength="200" bind:value={text} />
       {#if error}<p class="dlg-error" role="alert">{error}</p>{/if}
       <div class="dlg-actions">
         <button type="button" class="dlg-btn quiet" onclick={onclose}>Cancel</button>
@@ -70,7 +70,7 @@
   <SheetDialog title="Skip this time" {onclose}>
     <form class="dlg" onsubmit={submitSkip}>
       <p class="dlg-task" title={dialog.occ.title}>{dialog.occ.title}</p>
-      <input class="dlg-input" placeholder="Reason (optional)" maxlength="200" bind:value={text} data-autofocus />
+      <input class="dlg-input" aria-label="Reason (optional)" placeholder="Reason (optional)" maxlength="200" bind:value={text} data-autofocus />
       {#if error}<p class="dlg-error" role="alert">{error}</p>{/if}
       <div class="dlg-actions">
         <button type="button" class="dlg-btn quiet" onclick={onclose}>Cancel</button>

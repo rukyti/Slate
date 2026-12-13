@@ -31,6 +31,16 @@ fn rank(k: ConflictKind) -> u8 {
     }
 }
 
+/// The block runs during calendar date `date`: it starts that day, or it is an overnight
+/// block from the day before that ends after midnight.
+fn touches(b: &ScheduleBlock, date: NaiveDate) -> bool {
+    b.date == date
+        || (b.date + Duration::days(1) == date
+            && b.end_utc > b.start_utc
+            && b.end != "00:00"
+            && b.end <= b.start)
+}
+
 /// `candidates` must contain the commitments starting on `date` and on the day before.
 pub(crate) fn conflicts_for(
     candidates: &[ScheduleBlock],
@@ -70,7 +80,7 @@ pub(crate) fn conflicts_for(
                     None
                 }
             }
-            None if b.date == date => Some((
+            None if touches(b, date) => Some((
                 ConflictKind::SameDay,
                 format!("You have {} that day", span(b)),
             )),

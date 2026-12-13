@@ -86,29 +86,30 @@ describe("SchedulePage", () => {
     expect(m.setWeekBlocks).not.toHaveBeenCalled();
 
     await fireEvent.input(ends[0], { target: { value: "15:00" } });
-    // Quick "Add shift": Monday + Tuesday gym.
+    // Quick "Add event": Monday + Tuesday gym, in pink.
     await user.click(within(dlg).getByRole("checkbox", { name: "Monday" }));
     await user.click(within(dlg).getByRole("checkbox", { name: "Tuesday" }));
-    await fireEvent.input(within(dlg).getByLabelText("Shift start"), { target: { value: "18:00" } });
-    await fireEvent.input(within(dlg).getByLabelText("Shift end"), { target: { value: "19:00" } });
-    const label = within(dlg).getByLabelText("Shift label");
+    await fireEvent.input(within(dlg).getByLabelText("Event start"), { target: { value: "18:00" } });
+    await fireEvent.input(within(dlg).getByLabelText("Event end"), { target: { value: "19:00" } });
+    const label = within(dlg).getByLabelText("Event label");
     await user.clear(label);
     await user.type(label, "Gym");
-    await user.click(within(dlg).getByRole("button", { name: "Add shift" }));
+    await user.click(within(dlg).getByRole("radio", { name: "Pink" }));
+    await user.click(within(dlg).getByRole("button", { name: "Add event" }));
     await user.click(within(dlg).getByRole("button", { name: "Save week" }));
     expect(m.setWeekBlocks).toHaveBeenCalledWith("2026-12-07", [
-      { weekday: 0, start: "18:00", end: "19:00", label: "Gym" },
-      { weekday: 1, start: "18:00", end: "19:00", label: "Gym" },
-      { weekday: 4, start: "07:00", end: "15:00", label: "Work" },
-      { weekday: 5, start: "07:00", end: "15:00", label: "Work" },
-      { weekday: 6, start: "22:00", end: "02:00", label: "Night shift" },
+      { weekday: 0, start: "18:00", end: "19:00", label: "Gym", color: "pink" },
+      { weekday: 1, start: "18:00", end: "19:00", label: "Gym", color: "pink" },
+      { weekday: 4, start: "07:00", end: "15:00", label: "Work", color: "slate" },
+      { weekday: 5, start: "07:00", end: "15:00", label: "Work", color: "slate" },
+      { weekday: 6, start: "22:00", end: "02:00", label: "Night shift", color: "slate" },
     ]);
   });
 
   it("manages templates: create, set default, delete", async () => {
     const user = await setup();
     await user.click(screen.getByRole("radio", { name: "Use Uni weeks as default" }));
-    expect(m.saveTemplate).toHaveBeenCalledWith(2, "Uni weeks", [{ weekday: 0, start: "09:00", end: "12:00", label: "Lectures" }], true);
+    expect(m.saveTemplate).toHaveBeenCalledWith(2, "Uni weeks", [{ weekday: 0, start: "09:00", end: "12:00", label: "Lectures", color: "slate" }], true);
 
     await user.click(screen.getByRole("button", { name: /New template/ }));
     let dlg = screen.getByRole("dialog", { name: "New template" });
@@ -117,7 +118,7 @@ describe("SchedulePage", () => {
     await user.clear(within(dlg).getByLabelText("Label"));
     await user.type(within(dlg).getByLabelText("Label"), "Exam");
     await user.click(within(dlg).getByRole("button", { name: "Save template" }));
-    expect(m.saveTemplate).toHaveBeenLastCalledWith(null, "Exam weeks", [{ weekday: 0, start: "09:00", end: "17:00", label: "Exam" }], false);
+    expect(m.saveTemplate).toHaveBeenLastCalledWith(null, "Exam weeks", [{ weekday: 0, start: "09:00", end: "17:00", label: "Exam", color: "slate" }], false);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const rows = screen.getAllByRole("button", { name: "Delete" });
@@ -172,13 +173,18 @@ describe("scheduleModel", () => {
       [2, 0, 120, false, true],
     ]);
     expect(layoutWeek("2026-12-07", [block("2026-12-08", 1, "09:00", "10:00", "A")]).startHour).toBe(6);
+    // A Sunday-night event from the previous week shows on Monday until it ends.
+    const carry = layoutWeek("2026-12-14", [block("2026-12-13", 6, "20:00", "09:00", "Shift")]).segments;
+    expect(carry).toHaveLength(1);
+    expect(carry[0]).toMatchObject({ day: 0, startMin: 0, endMin: 9 * 60, continuedFrom: true });
   });
 
   it("validates blocks", () => {
-    expect(validateBlocks([{ weekday: 0, start: "09:00", end: "09:00", label: "x" }])[0]).toMatch(/differ/);
-    expect(validateBlocks([{ weekday: 0, start: "22:00", end: "06:00", label: "x" }])).toEqual({});
-    expect(validateBlocks([{ weekday: 0, start: "09:00", end: "10:00", label: " " }])[0]).toMatch(/label/);
+    expect(validateBlocks([{ weekday: 0, start: "09:00", end: "09:00", label: "x", color: "slate" }])[0]).toMatch(/differ/);
+    expect(validateBlocks([{ weekday: 0, start: "22:00", end: "06:00", label: "x", color: "slate" }])).toEqual({});
+    expect(validateBlocks([{ weekday: 0, start: "09:00", end: "10:00", label: " ", color: "slate" }])[0]).toMatch(/label/);
     expect(shiftBlocks(0b1110000, "07:00", "15:00", " Work ").map((b) => b.weekday)).toEqual([4, 5, 6]);
+    expect(shiftBlocks(1, "07:00", "15:00", "Work", "pink")[0].color).toBe("pink");
   });
 
   it("dates", () => {

@@ -13,7 +13,7 @@
   import type { DelayChoice, Occurrence, Priority, Section, Task, WidgetSize, WidgetView } from "../../types";
   import { api, ApiError, FOCUS_ADD_EVENT, onChange } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
-  import { formatBlock, formatLongDate, formatTime, parseDate, setFormatPrefs } from "../../utils/format";
+  import { formatBlockOn, formatLongDate, formatTime, parseDate, setFormatPrefs } from "../../utils/format";
   import LineIcon from "./LineIcon.svelte";
   import Toast from "../../components/Toast.svelte";
   import { toast } from "../../components/toast.svelte";
@@ -60,7 +60,8 @@
 
   const commitmentsLine = $derived.by(() => {
     if (s) setFormatPrefs({ time: s.general.timeFormat, date: s.general.dateFormat });
-    return (view?.commitmentsToday ?? []).map(formatBlock).join(" · ");
+    const day = view?.productivityDate ?? "";
+    return (view?.commitmentsToday ?? []).map((b) => formatBlockOn(b, day)).join(" · ");
   });
 
   $effect(() => {

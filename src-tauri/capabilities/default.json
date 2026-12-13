@@ -11,6 +11,7 @@
     "core:window:allow-close",
     "core:window:allow-hide",
     "core:window:allow-set-focus",
+    "core:webview:allow-set-webview-zoom",
     "core:menu:allow-new",
     "core:menu:allow-popup",
     "core:resources:allow-close"

@@ -65,3 +65,8 @@ export function formatHm(hm: string): string {
 export function formatBlock(b: { label: string; start: string; end: string }): string {
   return `${b.label} ${formatHm(b.start)}–${formatHm(b.end)}`;
 }
+
+/** Like formatBlock, but an overnight event carried over from the day before reads "until 09:00". */
+export function formatBlockOn(b: { label: string; start: string; end: string; date: string }, day: string): string {
+  return b.date < day ? `${b.label} until ${formatHm(b.end)}` : formatBlock(b);
+}

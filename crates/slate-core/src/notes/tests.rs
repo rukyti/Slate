@@ -620,7 +620,7 @@ fn note_text_to_task_creates_one_off_task() {
 fn fresh_database_is_current_version() {
     let (s, _) = setup();
     assert_eq!(s.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
-    assert_eq!(CURRENT_SCHEMA_VERSION, 3);
+    assert_eq!(CURRENT_SCHEMA_VERSION, 4);
 }
 
 #[test]
@@ -638,14 +638,14 @@ fn migrates_v2_database_to_notes() {
         // Turn the file back into a v2 database.
         s.conn()
             .execute_batch(
-                "DROP TABLE notes; DELETE FROM schema_migrations WHERE version = 3; PRAGMA user_version = 2;",
+                "DROP TABLE notes; ALTER TABLE template_blocks DROP COLUMN color; ALTER TABLE week_blocks DROP COLUMN color; DELETE FROM schema_migrations WHERE version >= 3; PRAGMA user_version = 2;",
             )
             .unwrap();
         t.id
     };
     let mut s = Store::open_with_clock(&path, clock).unwrap();
     s.set_timezone_override(Some(chrono_tz::Europe::London));
-    assert_eq!(s.schema_version().unwrap(), 3);
+    assert_eq!(s.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
     assert_eq!(s.get_task(task_id).unwrap().title, "Existing task");
     assert!(s.list_notes(&NoteQuery::default()).unwrap().is_empty());
     let n = s.create_note(Some(NoteColor::Blue), true).unwrap();

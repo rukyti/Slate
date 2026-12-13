@@ -10,7 +10,7 @@
   --sn-bg: #2B2B2B;
   --sn-fg: #F2F2F0;
   --sn-fg-2: #A9A9A6;
-  --sn-fg-3: #7C7C79;
+  --sn-fg-3: #929290;
   --sn-hair: rgba(255, 255, 255, .12);
   --sn-hover: rgba(255, 255, 255, .08);
   --sn-border: #161616;
@@ -42,7 +42,7 @@
   line-height: 1.4;
   overflow: hidden;
 }
-.sn :focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+.sn :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 /* ---- title bar: the drag region ---- */
 .sn-bar {
@@ -190,8 +190,9 @@
   color: inherit;
   text-align: left;
 }
-.nm-item:hover:not(:disabled), .nm-item:focus-visible { background: var(--sn-hover, rgba(255, 255, 255, .08)); outline: none; }
-.nm-item:disabled { color: var(--sn-fg-3, #7C7C79); }
+.nm-item:hover:not(:disabled), .nm-item:focus-visible { background: var(--sn-hover, rgba(255, 255, 255, .08)); }
+.nm-item:focus-visible { outline: 2px solid var(--sn-fg, #F2F2F0); outline-offset: -2px; }
+.nm-item:disabled { color: var(--sn-fg-3, #929290); }
 .nm-check { flex: none; width: 16px; text-align: center; }
 .nm-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nm-chev { flex: none; color: var(--sn-fg-2, #A9A9A6); font-size: 10px; }

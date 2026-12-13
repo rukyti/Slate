@@ -164,6 +164,7 @@ mod tests {
             start: "07:00".into(),
             end: "08:00".into(),
             label: "x".into(),
+            color: Default::default(),
         };
         assert!(check_blocks(&vec![b.clone(); 100]).is_ok());
         assert!(check_blocks(&vec![b; 101]).is_err());

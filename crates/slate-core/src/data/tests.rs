@@ -827,6 +827,7 @@ fn json_export_import_includes_schedule_and_merges() {
         start: start.into(),
         end: end.into(),
         label: label.into(),
+        color: Default::default(),
     };
     let day = |s: &str| crate::time::parse_date(s).unwrap();
     let env = Env::new();

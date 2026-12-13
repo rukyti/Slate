@@ -147,6 +147,9 @@ pub struct TemplateBlockDoc {
     pub start: String,
     pub end: String,
     pub label: String,
+    /// Event colour (absent in older exports = default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -167,6 +170,9 @@ pub struct WeekBlockDoc {
     pub start: String,
     pub end: String,
     pub label: String,
+    /// Event colour (absent in older exports = default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 /// A sticky note. Imported closed; a note whose `createdUtc` and `contentHtml` match an

@@ -100,7 +100,7 @@
   --w-raised: #363636;
   --w-ink: #F2F2F0;
   --w-ink-2: #A9A9A6;
-  --w-ink-3: #7C7C79;
+  --w-ink-3: #929290;
   --w-rest: rgba(255, 255, 255, .14);
   --w-on-ink: #2B2B2B;
   --w-hair: rgba(255, 255, 255, .12);
@@ -137,8 +137,9 @@
 :root[data-window="widget"][data-density="compact"] { --row-h: 24px; }
 :root[data-window="widget"][data-widget-size="small"] { --w-scale: 0.9; --w-pad: 10px; }
 :root[data-window="widget"][data-widget-size="large"] { --w-scale: 1.12; --w-pad: 14px; }
-:root[data-window="quickadd"] :focus-visible { outline: 2px solid var(--w-ink); outline-offset: 1px; }
-:root[data-window="widget"] :focus-visible { outline: 1px solid var(--w-ink); outline-offset: -1px; }
+:root[data-window="quickadd"] :focus-visible { outline: 2px solid var(--w-ink); outline-offset: 2px; }
+/* The sticky is small and clipped at its edges, so its ring is drawn just inside each control. */
+:root[data-window="widget"] :focus-visible { outline: 2px solid var(--w-ink); outline-offset: -2px; }
 .dot { font-family: var(--w-dot); font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* ---- the card: charcoal body, flat 1px border, square corners ---- */
@@ -175,7 +176,7 @@
 }
 .bkey:hover { background: rgba(0, 0, 0, .12); }
 .bkey:active { background: rgba(0, 0, 0, .22); }
-:root[data-window="widget"] .bkey:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
+:root[data-window="widget"] .bkey:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* ---- date line, progress line, commitments ---- */
 .dateline {
@@ -253,7 +254,7 @@
   padding: 1px 0;
   outline: none;
 }
-.row:focus-visible { outline: 1px solid var(--w-ink); outline-offset: 0; }
+.row:focus-visible { outline: 2px solid var(--w-ink); outline-offset: -1px; }
 .row.dragging { opacity: 0.3; }
 
 .handle {

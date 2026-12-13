@@ -77,3 +77,4 @@ export type * from "./bindings/CloseAction";
 export type * from "./bindings/NoteColor";
 export type * from "./bindings/Note";
 export type * from "./bindings/NoteQuery";
+export type * from "./bindings/EventColor";

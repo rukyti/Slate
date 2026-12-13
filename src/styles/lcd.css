@@ -66,16 +66,16 @@
 
 /* Dark: the same flat look, light ink on a dark surface. */
 :root[data-theme="dark"] {
-  --scr: #1F2420; --scr-2: #272D28; --scr-3: #38413A; --scr-mid: #56604F; --field: #2C332D; --field-line: #5E6A5A;
+  --scr: #1F2420; --scr-2: #272D28; --scr-3: #38413A; --scr-mid: #56604F; --field: #2C332D; --field-line: #748070;
   --ink: #D3DCC8; --ink-2: #9EA894; --ink-inv: #1F2420; --tone-missed: #76826B; --tone-skipped: #4B5546;
   --shadow: 4px 4px 0 rgba(0, 0, 0, .45);
 }
 :root[data-theme="dark"][data-lcd="grey"] {
-  --scr: #212221; --scr-2: #292B29; --scr-3: #3A3C3A; --scr-mid: #575A56; --field: #2E302E; --field-line: #646762;
+  --scr: #212221; --scr-2: #292B29; --scr-3: #3A3C3A; --scr-mid: #575A56; --field: #2E302E; --field-line: #7A7D78;
   --ink: #D8DAD5; --ink-2: #A2A59F; --ink-inv: #212221; --tone-missed: #7A7D77; --tone-skipped: #4E514D;
 }
 :root[data-theme="dark"][data-lcd="amber"] {
-  --scr: #231C10; --scr-2: #2C2315; --scr-3: #3F321D; --scr-mid: #65522F; --field: #31281A; --field-line: #6E5A38;
+  --scr: #231C10; --scr-2: #2C2315; --scr-3: #3F321D; --scr-mid: #65522F; --field: #31281A; --field-line: #87734C;
   --ink: #EBC27A; --ink-2: #B8975E; --ink-inv: #231C10; --tone-missed: #92774A; --tone-skipped: #5A4932;
 }
 

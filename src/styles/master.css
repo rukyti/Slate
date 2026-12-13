@@ -39,7 +39,10 @@
 }
 
 :root[data-window="master"] body { background: var(--scr); color: var(--ink); font-family: var(--lcd-font); font-size: 13.5px; }
-:root[data-window="master"] :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+:root[data-window="master"] :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Inside clipped strips (segmented controls, menus, nav) the ring is drawn inside the control. */
+:root[data-window="master"] :is(.keygroup, .seg-control, .seg-keys, .keyseg, .seg, .menu-list, .nav, .sidebar) :focus-visible { outline-offset: -3px; }
+:root[data-window="master"] :is(.nav-item[aria-current="page"], .btn-primary, .key-ink, .new-task, .menu-item):focus-visible { outline-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink-inv); }
 
 /* ---------- shell ---------- */
 .master { display: flex; flex-direction: column; height: 100%; background: var(--scr); color: var(--ink); border: 1px solid var(--ink); }
@@ -120,6 +123,10 @@
 .sidebar.collapsed .global-search:focus-within input { opacity: 1; width: auto; }
 
 .content { flex: 1; min-width: 0; overflow: auto; background: var(--scr); color: var(--ink); }
+.content:focus { outline: none; }
+/* Text size (Settings > Appearance): the dashboard is laid out in px, so it scales its body and dialogs. */
+:root[data-window="master"][data-font-size="small"] :is(.master-body, .dlg-backdrop) { zoom: 0.92; }
+:root[data-window="master"][data-font-size="large"] :is(.master-body, .dlg-backdrop) { zoom: 1.12; }
 
 /* ---------- generic controls ---------- */
 input[type="text"], input[type="search"], input[type="date"], input[type="time"], input[type="number"], input[type="datetime-local"], select, textarea {
@@ -362,7 +369,7 @@ kbd, .kbd-hint {
 .menu-list.menu-left { right: auto; left: 0; }
 .menu-heading { padding: 4px 8px 6px; font-size: 12px; color: var(--ink-2); border-bottom: 1px solid var(--rule-soft); margin-bottom: 3px; }
 .menu-item { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 2px; background: none; color: var(--ink); white-space: nowrap; font-size: 13px; }
-.menu-item:hover, .menu-item:focus-visible { background: var(--ink); color: var(--ink-inv); outline: none; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--ink); color: var(--ink-inv); }
 .menu-item.danger { font-weight: 700; }
 .menu-item:disabled { opacity: .45; }
 .dlg-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(20, 24, 20, .32); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -484,8 +491,15 @@ kbd, .kbd-hint {
 .sch-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule-soft); }
 .sch-block {
   position: absolute; overflow: hidden; padding: 2px 5px; border-radius: 2px; font-size: 11.5px; line-height: 1.3;
-  background: var(--scr-3); border: 0; border-left: 3px solid var(--ink); color: var(--ink); display: flex; flex-direction: column;
+  background: var(--swatch, var(--scr-3)); border: 0; border-left: 3px solid var(--edge, var(--ink)); color: #2C322D; display: flex; flex-direction: column;
 }
+.sch-block .sch-block-time { color: #3E463D; }
+:root[data-theme="dark"] .sch-block[style*="--swatch: var"] { color: var(--ink); }
+:root[data-theme="dark"] .sch-block[style*="--swatch: var"] .sch-block-time { color: var(--ink-2); }
+.blk-color { width: 92px; border-left: 6px solid var(--edge) !important; }
+.blk-swatches { display: inline-flex; gap: 3px; align-items: center; }
+.blk-swatch { width: 18px; height: 18px; padding: 0; border: 1px solid var(--edge); background: var(--swatch); border-radius: 2px; cursor: pointer; }
+.blk-swatch[aria-checked="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
 .sch-block.cont-prev { border-left-style: dashed; }
 .sch-block.cont-next { border-bottom: 1px dashed var(--ink-2); }
 .sch-block-label { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

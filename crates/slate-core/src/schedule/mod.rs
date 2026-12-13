@@ -168,6 +168,7 @@ impl Store {
                 start: b.start.clone(),
                 end: b.end.clone(),
                 label: b.label.clone(),
+                color: b.color,
             })
             .collect();
         for i in 0..weeks {
@@ -215,6 +216,7 @@ impl Store {
                 start: b.start,
                 end: b.end,
                 label: b.label,
+                color: b.color,
             })
             .collect();
         self.save_template(None, name, blocks, false)
@@ -352,7 +354,7 @@ impl Store {
                 conflicts_for(&c, date, Some((o.effective_deadline_utc, t)))
             } else if with_due_date.contains(&o.id) {
                 let d = deadline_date(&ctx, o);
-                conflicts_for(&p.blocks_on(d)?, d, None)
+                conflicts_for(&p.blocks_during(d)?, d, None)
             } else {
                 Vec::new()
             };
@@ -361,9 +363,10 @@ impl Store {
         Ok(())
     }
 
-    /// Commitments starting on calendar date `d` (widget and day detail).
+    /// Commitments running on calendar date `d` (widget and day detail), including an
+    /// overnight one carried over from the day before.
     pub(crate) fn commitments_on(&self, d: NaiveDate) -> CoreResult<Vec<ScheduleBlock>> {
-        Planner::new(&self.conn, self.ctx())?.blocks_on(d)
+        Planner::new(&self.conn, self.ctx())?.blocks_during(d)
     }
 }
 
@@ -406,6 +409,6 @@ fn deadline_conflicts(
             c.extend(p.blocks_on(date)?);
             Ok(conflicts_for(&c, date, Some((d, t))))
         }
-        None => Ok(conflicts_for(&p.blocks_on(date)?, date, None)),
+        None => Ok(conflicts_for(&p.blocks_during(date)?, date, None)),
     }
 }
