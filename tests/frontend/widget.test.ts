@@ -1,0 +1,235 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, within, cleanup } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import type { makeApiMock } from "./widgetFixtures";
+import { settingsFixture, widgetView } from "./widgetFixtures";
+import { ApiError } from "../../src/services/api";
+import { settings } from "../../src/stores/settings.svelte";
+import { toast } from "../../src/components/toast.svelte";
+import WidgetApp from "../../src/features/widget/WidgetApp.svelte";
+
+const m = vi.hoisted(() => ({ ref: null as unknown as ReturnType<typeof makeApiMock> }));
+vi.mock("../../src/services/api", async (orig) => {
+  const actual = await orig<typeof import("../../src/services/api")>();
+  const { makeApiMock } = await import("./widgetFixtures");
+  m.ref = makeApiMock();
+  return { ...actual, api: m.ref.api, onChange: m.ref.onChange };
+});
+
+async function setup(mutate?: (s: ReturnType<typeof settingsFixture>) => void) {
+  const s = settingsFixture();
+  mutate?.(s);
+  m.ref.api.getSettings.mockResolvedValue(s);
+  settings.value = s;
+  const user = userEvent.setup();
+  const r = render(WidgetApp);
+  await screen.findByText("Water the plants");
+  return { user, ...r };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.ref.api.widgetView.mockImplementation(async () => widgetView());
+});
+afterEach(() => {
+  cleanup();
+  toast.dismiss();
+});
+
+describe("WidgetApp", () => {
+  it("renders tabs with counts, the date readout, progress and the overdue group", async () => {
+    await setup();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Today", "Week", "Month"]);
+    expect(screen.getByRole("tab", { name: /Today/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: /This week/ }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByRole("tab", { name: "This week, 0 of 1 done" })).toBeTruthy();
+    expect(screen.getByText("1/3")).toBeTruthy();
+    expect(screen.getByText(/Saturday/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 overdue from earlier" })).toBeTruthy();
+    const bars = screen.getAllByRole("progressbar");
+    expect(bars).toHaveLength(1);
+    expect(bars[0].getAttribute("aria-valuenow")).toBe("33");
+    expect(bars[0].getAttribute("aria-valuetext")).toBe("1 of 3 done");
+  });
+
+  it("shows one section at a time and switches with tabs (click and arrow keys)", async () => {
+    const { user } = await setup();
+    expect(screen.queryByText("Review budget")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /This week/ }));
+    expect(screen.getByText("Review budget")).toBeTruthy();
+    expect(screen.queryByText("Water the plants")).toBeNull();
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-weekly");
+    screen.getByRole("tab", { name: /This week/ }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: /This month/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Nothing this month")).toBeTruthy();
+    expect(document.activeElement?.id).toBe("tab-monthly");
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: /Today/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Water the plants")).toBeTruthy();
+  });
+
+  it("opens on the tab chosen in settings (opensOn)", async () => {
+    const s = settingsFixture();
+    s.widget.opensOn = "weekly";
+    m.ref.api.getSettings.mockResolvedValue(s);
+    settings.value = s;
+    render(WidgetApp);
+    await screen.findByText("Review budget");
+    expect(screen.getByRole("tab", { name: /This week/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByText("Water the plants")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a task" }).getAttribute("title")).toMatch(/This week/);
+  });
+
+  it("hides the progress readout when showProgress is off", async () => {
+    await setup((s) => { s.appearance.showProgress = false; });
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText("1/3")).toBeNull();
+  });
+
+  it("completes with one click, shows an undo toast, and undo uncompletes", async () => {
+    const { user } = await setup();
+    const row = screen.getByRole("checkbox", { name: "Water the plants" });
+    await user.click(within(row).getByTestId("row-check"));
+    expect(m.ref.api.completeOccurrence).toHaveBeenCalledTimes(1);
+    expect(m.ref.api.completeOccurrence).toHaveBeenCalledWith(1);
+    expect(row.classList.contains("completed")).toBe(true);
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    await screen.findByText("Completed");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(m.ref.api.uncompleteOccurrence).toHaveBeenCalledWith(1);
+  });
+
+  it("marks completed rows with the completed class", async () => {
+    await setup();
+    const row = screen.getByRole("checkbox", { name: "Inbox zero" });
+    expect(row.classList.contains("completed")).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "Stretch" }).classList.contains("completed")).toBe(false);
+  });
+
+  it("hides completed rows when showCompleted is off", async () => {
+    await setup((s) => { s.appearance.showCompleted = false; });
+    expect(screen.queryByText("Inbox zero")).toBeNull();
+    expect(screen.getByText("Stretch")).toBeTruthy();
+  });
+
+  it("Space on a focused row toggles completion", async () => {
+    const { user } = await setup();
+    screen.getByRole("checkbox", { name: "Stretch" }).focus();
+    await user.keyboard(" ");
+    expect(m.ref.api.completeOccurrence).toHaveBeenCalledWith(3);
+  });
+
+  it("Delete archives with undo (restore)", async () => {
+    const { user } = await setup();
+    screen.getByRole("checkbox", { name: "Stretch" }).focus();
+    await user.keyboard("{Delete}");
+    expect(m.ref.api.archiveTask).toHaveBeenCalledWith(3);
+    await screen.findByText("Archived");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(m.ref.api.restoreTask).toHaveBeenCalledWith(3);
+  });
+
+  it("right-click opens the menu; Delete asks for confirmation first", async () => {
+    const { user } = await setup();
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("checkbox", { name: "Stretch" }) });
+    const menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete…" }));
+    expect(m.ref.api.deleteTask).not.toHaveBeenCalled();
+    const dlg = await screen.findByRole("alertdialog");
+    await user.click(within(dlg).getByRole("button", { name: "Delete" }));
+    expect(m.ref.api.deleteTask).toHaveBeenCalledWith(3);
+  });
+
+  it("context menu priority submenu calls setPriority", async () => {
+    const { user } = await setup();
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("checkbox", { name: "Water the plants" }) });
+    const menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitem", { name: "Change priority" }));
+    const high = within(menu).getByRole("menuitemcheckbox", { name: "High" });
+    expect(within(menu).getByRole("menuitemcheckbox", { name: "Normal" }).getAttribute("aria-checked")).toBe("true");
+    await user.click(high);
+    expect(m.ref.api.setPriority).toHaveBeenCalledWith(1, "high");
+  });
+
+  it("refetches on slate://changed (debounced)", async () => {
+    await setup();
+    expect(m.ref.api.widgetView).toHaveBeenCalledTimes(1);
+    const h = m.ref.changeHandlers.at(-1)!;
+    h({ revision: 2, scopes: ["occurrences"] });
+    h({ revision: 3, scopes: ["occurrences"] });
+    await waitFor(() => expect(m.ref.api.widgetView).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows a recovery state when the database is unavailable", async () => {
+    m.ref.api.widgetView.mockRejectedValue(new ApiError("unavailable", "database could not be opened"));
+    settings.value = settingsFixture();
+    const user = userEvent.setup();
+    render(WidgetApp);
+    const btn = await screen.findByRole("button", { name: "Open Slate" });
+    await user.click(btn);
+    expect(m.ref.api.openMaster).toHaveBeenCalledWith("settings");
+  });
+
+  it("the + key opens the inline quick add and Enter creates the task", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("button", { name: "Add a task" }));
+    const input = await screen.findByPlaceholderText("Add a task");
+    await user.type(input, "Call mum{Enter}");
+    expect(m.ref.api.createTask).toHaveBeenCalledTimes(1);
+    expect(m.ref.api.createTask.mock.calls[0][0]).toMatchObject({ title: "Call mum", section: "daily" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByPlaceholderText("Add a task")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a task" })).toBeTruthy();
+  });
+
+  it("title bar: + on the left; switch, minimise, more and close on the right, in that order", async () => {
+    const { container } = await setup();
+    const keys = [...container.querySelectorAll("header.bar button")].map((b) => b.getAttribute("aria-label"));
+    expect(keys).toEqual(["Add a task", "Switch to dashboard", "Minimise", "More options", "Close"]);
+    expect(container.querySelector("header.bar")?.hasAttribute("data-tauri-drag-region")).toBe(true);
+  });
+
+  it("the date line shows the weekday, date and done count", async () => {
+    await setup();
+    const line = document.querySelector(".dateline")!;
+    expect(line.textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Saturday 12 \S+ · 1\/3 done$/);
+  });
+
+  it("Minimise minimises the widget; Close hides it", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("button", { name: "Minimise" }));
+    expect(m.ref.api.minimizeWidget).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(m.ref.api.setWidgetVisible).toHaveBeenCalledWith(false);
+  });
+
+  it("the title bar + opens the inline add row on the current tab", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("tab", { name: /This week/ }));
+    await user.click(screen.getByRole("button", { name: "Add a task" }));
+    const input = await screen.findByPlaceholderText("Add a task");
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    await user.type(input, "Plan trip{Enter}");
+    expect(m.ref.api.createTask.mock.calls[0][0]).toMatchObject({ title: "Plan trip", section: "weekly" });
+  });
+
+  it("Switch to dashboard key and menu entries call the API", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("button", { name: "Switch to dashboard" }));
+    expect(m.ref.api.switchToDashboard).toHaveBeenCalledWith("overview");
+    await user.click(screen.getByRole("button", { name: "More options" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Switch to dashboard" })).toBeTruthy();
+    await user.click(within(menu).getByRole("menuitem", { name: "Open dashboard beside sticky" }));
+    expect(m.ref.api.openMaster).toHaveBeenCalledWith(null);
+  });
+
+  it("hides the resize grip and drag region when locked", async () => {
+    const { container } = await setup((s) => { s.widget.locked = true; });
+    expect(container.querySelector(".grip")).toBeNull();
+    expect(container.querySelector("[data-tauri-drag-region]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unlock widget position" })).toBeTruthy();
+  });
+});

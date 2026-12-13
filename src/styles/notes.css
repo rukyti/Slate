@@ -1,0 +1,203 @@
+/*
+  Sticky note windows (label note-<id>), Slate Retro "Simpler pass".
+  A thin title bar in the note's accent colour (--sn-bar / --sn-bar-fg, set per note from
+  features/notes/colors.ts), then a dark charcoal body with crisp white text. Hairlines, square
+  corners, no gradients, no animation. Helvetica/Arimo for text. The body is always dark; the
+  font-size setting (data-font-size on <html>) applies.
+*/
+:root[data-window^="note-"] {
+  --sn-font: "Helvetica Neue", Helvetica, Arimo, Arial, "Liberation Sans", sans-serif;
+  --sn-bg: #2B2B2B;
+  --sn-fg: #F2F2F0;
+  --sn-fg-2: #A9A9A6;
+  --sn-fg-3: #7C7C79;
+  --sn-hair: rgba(255, 255, 255, .12);
+  --sn-hover: rgba(255, 255, 255, .08);
+  --sn-border: #161616;
+  --sn-raised: #363636;
+  --sn-size: 13.5px;
+  --focus: var(--sn-fg);
+  --toast-bg: #F2F2F0;
+  --toast-fg: #1C1C1C;
+  --toast-accent: #1C1C1C;
+  --toast-bottom: 34px;
+}
+:root[data-window^="note-"][data-font-size="small"] { --sn-size: 12px; }
+:root[data-window^="note-"][data-font-size="large"] { --sn-size: 15px; }
+:root[data-window^="note-"],
+:root[data-window^="note-"] body { background: var(--sn-bg); }
+
+.sn {
+  --sn-bar: #A88DD6;
+  --sn-bar-fg: #1D1729;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--sn-bg, #2B2B2B);
+  color: var(--sn-fg, #F2F2F0);
+  border: 1px solid var(--sn-border, #161616);
+  font-family: var(--sn-font);
+  font-size: var(--sn-size, 13.5px);
+  line-height: 1.4;
+  overflow: hidden;
+}
+.sn :focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+
+/* ---- title bar: the drag region ---- */
+.sn-bar {
+  flex: none;
+  height: 24px;
+  display: flex;
+  align-items: stretch;
+  background: var(--sn-bar);
+  color: var(--sn-bar-fg);
+  border-bottom: 1px solid rgba(0, 0, 0, .25);
+}
+.sn-drag { flex: 1; min-width: 0; }
+.sn-key {
+  flex: none;
+  width: 26px;
+  padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.sn-key:hover { background: rgba(0, 0, 0, .12); }
+.sn-key:active, .sn-key[aria-expanded="true"] { background: rgba(0, 0, 0, .22); }
+/* Always on top: a small square marker before the menu key. */
+.sn-pin { flex: none; align-self: center; width: 6px; height: 6px; margin-right: 4px; background: currentColor; opacity: .7; }
+
+/* ---- editor ---- */
+.sn-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sn-fg-3) transparent; }
+.sn-scroll::-webkit-scrollbar { width: 8px; }
+.sn-scroll::-webkit-scrollbar-thumb { background: #555; }
+.sn-scroll::-webkit-scrollbar-track { background: transparent; }
+.sn-editor {
+  min-height: 100%;
+  padding: 8px 12px 10px;
+  outline: none;
+  user-select: text; -webkit-user-select: text;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  caret-color: var(--sn-fg);
+}
+.sn-editor:focus-visible { outline: none; }
+.sn-editor.empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--sn-fg-3);
+  pointer-events: none;
+}
+.sn-editor ::selection { background: rgba(255, 255, 255, .28); }
+.sn-editor :is(div, p) { margin: 0; }
+.sn-editor :is(ul, ol) { margin: 2px 0; padding-left: 18px; }
+.sn-editor li { margin: 1px 0; }
+.sn-editor ul > li::marker { color: var(--sn-fg-2); }
+
+/* Checklist: square box drawn with ::before; a click within the first 20px toggles it. */
+.sn-editor ul.checklist { list-style: none; padding-left: 0; }
+.sn-editor ul.checklist > li { position: relative; padding-left: 20px; }
+.sn-editor ul.checklist > li::before {
+  content: "";
+  position: absolute;
+  left: 1px; top: calc(0.7em - 6px);
+  width: 11px; height: 11px;
+  border: 1px solid var(--sn-fg-2);
+  background: transparent;
+  cursor: default;
+}
+.sn-editor ul.checklist > li[data-checked="true"]::before {
+  background: var(--sn-fg-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%232B2B2B' d='M5 1h1v1H5zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/%3E%3C/svg%3E") center / 9px 9px no-repeat;
+}
+.sn-editor ul.checklist > li[data-checked="true"] { color: var(--sn-fg-2); text-decoration: line-through; text-decoration-color: var(--sn-fg-3); }
+
+/* ---- format keys: only while the note is focused ---- */
+.sn-format {
+  flex: none;
+  display: flex;
+  gap: 1px;
+  height: 24px;
+  padding: 0 22px 0 6px;
+  border-top: 1px solid var(--sn-hair);
+}
+.sn-fkey {
+  flex: none;
+  width: 24px;
+  padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 0;
+  background: transparent;
+  color: var(--sn-fg-2);
+  font: 700 12px/1 var(--sn-font);
+}
+.sn-fkey:hover { background: var(--sn-hover); color: var(--sn-fg); }
+.sn-fkey[aria-pressed="true"] { background: var(--sn-raised); color: var(--sn-fg); }
+.sn-fkey.k-i { font-style: italic; font-family: Georgia, "Times New Roman", serif; font-size: 13px; }
+.sn-fkey.k-u { text-decoration: underline; }
+.sn-fkey.k-s { text-decoration: line-through; }
+.sn-fkey.k-ul { font-size: 16px; }
+.sn-fkey.k-cl::before { content: ""; width: 9px; height: 9px; border: 1px solid currentColor; }
+
+/* ---- resize grip ---- */
+.sn-grip { position: absolute; right: 1px; bottom: 1px; z-index: 3; display: flex; padding: 2px; color: var(--sn-fg-3); cursor: se-resize; }
+.sn-grip :where(svg) { width: 10px; height: 9px; }
+
+/* ---- error state ---- */
+.sn-state { flex: 1; padding: 12px; color: var(--sn-fg-2); }
+.sn-state p { margin: 0 0 10px; }
+.sn-btn { min-height: 24px; padding: 0 10px; border: 1px solid var(--sn-fg-2); border-radius: 0; background: transparent; color: var(--sn-fg); }
+.sn-btn:hover { background: var(--sn-hover); }
+
+/* ---- the ··· menu (drawn in the window; scrolls when the note is small) ---- */
+.nm-backdrop { position: absolute; inset: 0; z-index: 40; }
+.nm {
+  position: absolute;
+  z-index: 41;
+  top: 24px; right: 2px;
+  width: 208px;
+  max-width: calc(100% - 4px);
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
+  padding: 3px 0;
+  background: var(--sn-raised, #363636);
+  color: var(--sn-fg, #F2F2F0);
+  border: 1px solid var(--sn-border, #161616);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .45);
+  font-size: 12.5px;
+  outline: none;
+}
+.nm-swatches { display: flex; gap: 4px; padding: 4px 8px 5px; flex-wrap: wrap; }
+.nm-swatch {
+  flex: none;
+  width: 20px; height: 18px;
+  padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(0, 0, 0, .55);
+  border-radius: 0;
+}
+.nm-swatch[aria-checked="true"] { outline: 1px solid var(--sn-fg, #F2F2F0); outline-offset: 1px; }
+.nm-swatch:focus-visible { outline: 2px solid var(--sn-fg, #F2F2F0); outline-offset: 1px; }
+.nm-item {
+  display: flex; align-items: center; gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px 0 4px;
+  border: 0; border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.nm-item:hover:not(:disabled), .nm-item:focus-visible { background: var(--sn-hover, rgba(255, 255, 255, .08)); outline: none; }
+.nm-item:disabled { color: var(--sn-fg-3, #7C7C79); }
+.nm-check { flex: none; width: 16px; text-align: center; }
+.nm-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nm-chev { flex: none; color: var(--sn-fg-2, #A9A9A6); font-size: 10px; }
+.nm-sub { padding: 0 0 2px 20px; }
+.nm-subitem { min-height: 22px; }
+.nm-sep { height: 1px; margin: 3px 0; background: var(--sn-hair, rgba(255, 255, 255, .12)); }
+
+/* Toast in a note: flat, square. */
+.sn .toast-region .toast { border-radius: 0; box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); animation: none; font-size: 12px; }

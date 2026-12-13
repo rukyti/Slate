@@ -1,0 +1,93 @@
+/* Slate Retro design tokens, shared by the widget and the dashboard ("Simpler pass").
+   One light sage surface, no textures, hairline dividers, a single dark accent for what is
+   selected. DotGothic16 (--lcd-dot) is for numbers, times and dates only.
+   Status tones: ink = completed, mid tone = missed, light tone = skipped, dashed = open.
+   The older variable names (--case*, --scr*, --pat-*, --pixel-texture) are kept so every
+   stylesheet keeps working; the pattern variables are now flat tones and the texture is off. */
+@font-face {
+  font-family: "DotGothic16";
+  src: url("../assets/fonts/dotgothic16-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DotGothic16";
+  src: url("../assets/fonts/dotgothic16-latin-ext-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --lcd-font: "Helvetica Neue", Helvetica, Arimo, Arial, "Liberation Sans", sans-serif;
+  --lcd-dot: "DotGothic16", ui-monospace, monospace;
+
+  /* surfaces (sage, default) */
+  --scr: #C9CFBE;        /* main surface */
+  --scr-2: #BEC5B2;      /* chrome: title bar, sidebar, group headers */
+  --scr-3: #AEB6A1;      /* selected segment / hover */
+  --scr-mid: #8D9583;    /* tracks, empty marks */
+  --field: #D3D8C9;      /* input fields, key caps */
+  --field-line: #6B7366; /* field and segmented-control borders */
+  --ink: #2C322D;
+  --ink-2: #4A5248;      /* secondary text */
+  --ink-inv: #DCE1D2;    /* text on the dark accent */
+  --tone-missed: #7A836E;
+  --tone-skipped: #A2AA95;
+  --rule: color-mix(in srgb, var(--ink) 30%, transparent);      /* heading hairline */
+  --rule-mid: color-mix(in srgb, var(--ink) 20%, transparent);  /* chrome borders */
+  --rule-soft: color-mix(in srgb, var(--ink) 11%, transparent); /* row dividers */
+  --shadow: 4px 4px 0 rgba(0, 0, 0, .25);
+
+  /* legacy casing names: the casing is now the same flat chrome */
+  --case: var(--scr-2);
+  --case-hi: var(--field);
+  --case-lo: var(--scr-mid);
+  --case-text: var(--ink);
+
+  /* status tones (flat; usable as a background layer) */
+  --pat-solid: var(--ink);
+  --pat-checker: linear-gradient(var(--tone-missed), var(--tone-missed));
+  --pat-checker-fine: linear-gradient(var(--tone-missed), var(--tone-missed));
+  --pat-dots: linear-gradient(var(--tone-skipped), var(--tone-skipped));
+  --pat-grill: linear-gradient(var(--scr-3), var(--scr-3));
+  /* textures are gone; kept as a no-op layer for older rules */
+  --pixel-texture: none;
+}
+
+/* Screen tints */
+:root[data-lcd="grey"] {
+  --scr: #CACAC4; --scr-2: #BFBFB8; --scr-3: #B0B0A8; --scr-mid: #909088; --field: #D6D6D1; --field-line: #6E6E68;
+  --ink: #2B2D2B; --ink-2: #4C4E4A; --ink-inv: #DEDED9; --tone-missed: #7C7D76; --tone-skipped: #A6A69E;
+}
+:root[data-lcd="amber"] {
+  --scr: #D6CBA8; --scr-2: #CBBF99; --scr-3: #BCAF86; --scr-mid: #9A8D66; --field: #DFD6B8; --field-line: #776A48;
+  --ink: #352B19; --ink-2: #5A4C32; --ink-inv: #E6DEC4; --tone-missed: #8C7D58; --tone-skipped: #B3A57F;
+}
+
+/* Dark: the same flat look, light ink on a dark surface. */
+:root[data-theme="dark"] {
+  --scr: #1F2420; --scr-2: #272D28; --scr-3: #38413A; --scr-mid: #56604F; --field: #2C332D; --field-line: #5E6A5A;
+  --ink: #D3DCC8; --ink-2: #9EA894; --ink-inv: #1F2420; --tone-missed: #76826B; --tone-skipped: #4B5546;
+  --shadow: 4px 4px 0 rgba(0, 0, 0, .45);
+}
+:root[data-theme="dark"][data-lcd="grey"] {
+  --scr: #212221; --scr-2: #292B29; --scr-3: #3A3C3A; --scr-mid: #575A56; --field: #2E302E; --field-line: #646762;
+  --ink: #D8DAD5; --ink-2: #A2A59F; --ink-inv: #212221; --tone-missed: #7A7D77; --tone-skipped: #4E514D;
+}
+:root[data-theme="dark"][data-lcd="amber"] {
+  --scr: #231C10; --scr-2: #2C2315; --scr-3: #3F321D; --scr-mid: #65522F; --field: #31281A; --field-line: #6E5A38;
+  --ink: #EBC27A; --ink-2: #B8975E; --ink-inv: #231C10; --tone-missed: #92774A; --tone-skipped: #5A4932;
+}
+
+/* data-texture (off / subtle / full) no longer changes anything. */
+
+/* Reusable primitives */
+.lcd-screen { background: var(--scr); color: var(--ink); }
+.lcd-dot { font-family: var(--lcd-dot); font-weight: 400; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.lcd-key {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: var(--field); color: var(--ink); border: 1px solid var(--field-line); border-radius: 2px;
+  font: 700 11.5px var(--lcd-font); padding: 0 8px; min-height: 22px;
+}
+.lcd-key:hover { background: var(--scr-3); }
+.lcd-key.on, .lcd-key[aria-pressed="true"] { background: var(--ink); color: var(--ink-inv); border-color: var(--ink); }

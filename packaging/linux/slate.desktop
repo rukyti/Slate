@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Slate
+GenericName=Task Notes
+Comment=Desktop sticky-note task manager
+Exec=slate
+Icon=slate
+Terminal=false
+Categories=Office;ProjectManagement;
+Keywords=tasks;todo;sticky;notes;checklist;recurring;
+StartupNotify=false
+StartupWMClass=slate

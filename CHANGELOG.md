@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to Slate are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - Unreleased
+
+### Added
+
+- Desktop widget with Today / This week / This month sections, progress, tick-to-complete,
+  undo, reordering and context actions (edit, delay, skip, priority, duplicate, archive, delete).
+- Recurring task engine: definitions separate from occurrences; daily, weekly (specific
+  weekdays) and monthly (day of month, last day) schedules; configurable daily reset time;
+  reconciliation after sleep, shutdown, DST and time-zone changes; no duplicate occurrences.
+- Occurrence history: completed (on time / late), missed, skipped (with reason), delayed (with
+  delay history), overdue, archived.
+- Master window: overview statistics and streaks, task library with search, filters and
+  detail panel, calendar, archive, settings.
+- System tray menu, configurable global shortcuts, quick-add window.
+- Optional native notifications (reminders, deadlines, daily summary, quiet hours).
+- "Launch Slate when I sign in" (Windows per-user Run key, Linux XDG autostart).
+- Automatic daily local backups with retention, manual backup and restore, JSON/CSV export,
+  JSON import.
+- Themes, light/dark/system, opacity, compact spacing, reduced motion.
+- Packaging: Windows NSIS installer (per-user, no admin, opt-in desktop shortcut,
+  internet-assisted WebView2, offline variant), MSI, Linux AppImage, .deb, .rpm, Arch PKGBUILD;
+  app and tray icons.
+- CI (fmt, clippy, core tests, frontend checks/tests/build on Linux and Windows) and release
+  workflow producing unsigned bundles.
+- Due dates on any task; tasks due weeks ahead show in the monthly section.
+- Weekly schedule of commitments (e.g. work shifts) with reusable weekly templates, and
+  warnings when a task deadline clashes with a commitment.
+- Two modes with one-click switching: the sticky widget (styled like a desktop sticky note,
+  with a taskbar button) and the dashboard (overview, schedule, tasks, notes, history,
+  calendar, settings).
+- Free-form notes, each in its own small window, with a notes library (search, archive,
+  restore) in the dashboard.
+- New app icon.
+- Performance measurement scripts for Linux and Windows; documentation (README, architecture,
+  install, privacy, security, performance, third-party licences).
+
+[0.1.0]: #

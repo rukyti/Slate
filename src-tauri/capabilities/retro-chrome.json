@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "retro-chrome",
+  "description": "Retro design: the dashboard draws its own title bar (minimise / maximise keys) and the sticky widget switches between S / M / L sizes.",
+  "windows": ["master", "widget", "quickadd"],
+  "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-set-size"
+  ]
+}

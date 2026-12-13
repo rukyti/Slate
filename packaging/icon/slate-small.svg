@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Slate icon, small-size variant drawn on a 32px grid (crisp at 16/24/32/48/64 px).
+     Used for the small ICO frames and for src-tauri/icons/tray.png. Same motif as slate.svg,
+     with the header band and second-row detail simplified for legibility. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <path d="M5 1.5 H27 A3.5 3.5 0 0 1 30.5 5 V22 L22 30.5 H5 A3.5 3.5 0 0 1 1.5 27 V5 A3.5 3.5 0 0 1 5 1.5 Z"
+        fill="#FFE57F"/>
+  <path d="M5 1.5 H27 A3.5 3.5 0 0 1 30.5 5 V7 H1.5 V5 A3.5 3.5 0 0 1 5 1.5 Z" fill="#F5CF4E"/>
+  <path d="M30.5 22 L22 30.5 V25 A3 3 0 0 1 25 22 Z" fill="#E0B93A"/>
+  <path d="M5 1.5 H27 A3.5 3.5 0 0 1 30.5 5 V22 L22 30.5 H5 A3.5 3.5 0 0 1 1.5 27 V5 A3.5 3.5 0 0 1 5 1.5 Z"
+        fill="none" stroke="#B88A12" stroke-width="1" stroke-linejoin="round"/>
+  <rect x="5" y="10" width="8" height="8" rx="1.5" fill="#477653"/>
+  <path d="M6.9 14 L8.5 15.6 L11.2 12.2" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="15" y="12.5" width="11" height="3" rx="1.5" fill="#8C8463"/>
+  <rect x="5.75" y="20.75" width="6.5" height="6.5" rx="1" fill="none" stroke="#28261F" stroke-width="1.5"/>
+  <rect x="15" y="22.5" width="5" height="3" rx="1.5" fill="#28261F"/>
+</svg>

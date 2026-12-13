@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quickadd",
+  "description": "The quick-add window grows when its advanced options open (setSize on its own window only).",
+  "windows": ["quickadd"],
+  "permissions": ["core:window:allow-set-size"]
+}

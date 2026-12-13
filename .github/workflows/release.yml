@@ -1,0 +1,127 @@
+# Release bundles. Triggered by pushing a tag like v0.1.0, or manually.
+#
+# Output (all UNSIGNED; see docs/INSTALL.md for the SmartScreen / "unknown publisher" warning):
+#   Windows x64 : NSIS installer (per-user, internet-assisted WebView2), NSIS offline installer
+#                 (embeds the WebView2 runtime installer), MSI (per-machine, needs admin)
+#   Linux x64   : .deb, .AppImage (built on Ubuntu 22.04 for an older glibc baseline)
+#
+# No repository secrets are needed. On a tag push a *draft* GitHub release is created with the
+# built-in GITHUB_TOKEN; review and publish it by hand.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  windows:
+    name: Windows x64 (NSIS + MSI)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build NSIS + MSI (internet-assisted WebView2)
+        run: npx tauri build --bundles nsis,msi
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p out
+          cp target/release/bundle/nsis/*-setup.exe out/
+          cp target/release/bundle/msi/*.msi out/
+
+      - name: Build NSIS offline installer (embeds WebView2 runtime installer)
+        shell: bash
+        run: |
+          npx tauri build --bundles nsis --config packaging/windows/tauri.offline.conf.json
+          for f in target/release/bundle/nsis/*-setup.exe; do
+            cp "$f" "out/$(basename "${f%-setup.exe}")-offline-setup.exe"
+          done
+
+      - name: Portable zip (exe only; needs WebView2 already installed)
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          Compress-Archive -Path target/release/slate.exe -DestinationPath "out/Slate_${v}_x64-portable.zip"
+
+      - name: Checksums
+        shell: bash
+        run: cd out && sha256sum * > SHA256SUMS-windows.txt && cat SHA256SUMS-windows.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slate-windows-x64
+          path: out/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 (deb + AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            build-essential pkg-config file libfuse2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build deb + AppImage
+        env:
+          # linuxdeploy is itself an AppImage; extract-and-run avoids needing FUSE on the runner.
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx tauri build --bundles deb,appimage
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp target/release/bundle/deb/*.deb out/
+          cp target/release/bundle/appimage/*.AppImage out/
+          cd out && sha256sum * > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slate-linux-x64
+          path: out/*
+          if-no-files-found: error
+
+  draft-release:
+    name: Draft GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist-artifacts/*
+          body: |
+            Unsigned build. Windows SmartScreen will show "Windows protected your PC" /
+            "Unknown publisher"; choose "More info" -> "Run anyway" if you trust this release.
+            Verify downloads against the SHA256SUMS files. See docs/INSTALL.md.

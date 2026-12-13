@@ -1,0 +1,7 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.log
+/perf/raw/
+src-tauri/Microsoft.WebView2.FixedVersionRuntime.x64/
