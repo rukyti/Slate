@@ -24,7 +24,8 @@
   import NotesLibrary from "../notes-library/NotesLibrary.svelte";
   import NoteSearchResults from "../notes-library/NoteSearchResults.svelte";
   import PixelIcon from "./PixelIcon.svelte";
-  import LineIcon from "../widget/LineIcon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
+  import { applyContrast, watchContrast } from "../widget/theme";
   import TaskDetailPanel from "../history/TaskDetailPanel.svelte";
   import CalendarView from "../calendar/CalendarView.svelte";
   import SchedulePage from "../schedule/SchedulePage.svelte";
@@ -37,6 +38,7 @@
   let bootError = $state<{ code: string; message: string } | null>(null);
   let narrow = $state(false);
   let systemDark = $state(false);
+  let systemMore = $state(false);
   let sidebar = $state<ReturnType<typeof Sidebar> | null>(null);
 
   let maximized = $state(false);
@@ -71,6 +73,7 @@
     mqDark.addEventListener?.("change", onDark);
     mqNarrow.addEventListener?.("change", onNarrow);
     cleanups.push(() => { mqDark.removeEventListener?.("change", onDark); mqNarrow.removeEventListener?.("change", onNarrow); });
+    cleanups.push(watchContrast((more) => (systemMore = more)));
     const onResize = () => void syncMaximized();
     window.addEventListener("resize", onResize);
     cleanups.push(() => window.removeEventListener("resize", onResize));
@@ -118,6 +121,7 @@
     root.dataset.texture = a?.pixelTexture ?? "subtle";
     root.dataset.fontSize = a?.fontSize ?? "medium";
     root.dataset.animations = settings.value?.appearance.animations === false ? "off" : "on";
+    applyContrast(a?.highContrast, systemMore, root);
   });
   $effect.pre(() => {
     const g = settings.value?.general;
@@ -161,8 +165,7 @@
         <PixelIcon name={theme === "dark" ? "light" : "backlit"} />
       </button>
       <span class="tb-sep" aria-hidden="true"></span>
-      <!-- The mode key sits right next to the window keys, with the same glyph as the sticky's
-           "Switch to dashboard" key (a note with a folded corner). -->
+      <!-- The mode key sits right next to the window keys, as the sticky's dashboard key does. -->
       <button type="button" class="tb-key switch-sticky" onclick={() => void api.switchToSticky().catch(() => {})}
         title="Switch to sticky view: close the dashboard and show the sticky note" aria-label="Switch to sticky view">
         <LineIcon name="sticky" />

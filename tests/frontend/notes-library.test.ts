@@ -88,6 +88,11 @@ describe("NotesLibrary view", () => {
     await fireEvent.click(within(row).getByRole("button", { name: "Archive Shopping list" }));
     expect(m.archiveNote).toHaveBeenCalledWith(1);
     expect(m.openNote).toHaveBeenCalledTimes(1);
+
+    await fireEvent.click(within(row).getByRole("button", { name: "Delete Shopping list" }));
+    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete forever" }));
+    await waitFor(() => expect(m.deleteNote).toHaveBeenCalledWith(1));
+    expect(m.openNote).toHaveBeenCalledTimes(1);
   });
 
   it("restores and deletes archived notes after a confirm", async () => {

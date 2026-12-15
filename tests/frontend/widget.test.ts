@@ -79,7 +79,6 @@ describe("WidgetApp", () => {
     await screen.findByText("Review budget");
     expect(screen.getByRole("tab", { name: /This week/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByText("Water the plants")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a task" }).getAttribute("title")).toMatch(/This week/);
   });
 
   it("hides the progress readout when showProgress is off", async () => {
@@ -154,12 +153,18 @@ describe("WidgetApp", () => {
   });
 
   it("refetches on slate://changed (debounced)", async () => {
+    const before = m.ref.changeHandlers.length;
     await setup();
     expect(m.ref.api.widgetView).toHaveBeenCalledTimes(1);
-    const h = m.ref.changeHandlers.at(-1)!;
-    h({ revision: 2, scopes: ["occurrences"] });
-    h({ revision: 3, scopes: ["occurrences"] });
+    for (const h of m.ref.changeHandlers.slice(before)) {
+      h({ revision: 2, scopes: ["occurrences"] });
+      h({ revision: 3, scopes: ["occurrences"] });
+    }
     await waitFor(() => expect(m.ref.api.widgetView).toHaveBeenCalledTimes(2));
+    // A note autosave does not reload the tasks.
+    for (const h of m.ref.changeHandlers.slice(before)) h({ revision: 4, scopes: ["notes"] });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(m.ref.api.widgetView).toHaveBeenCalledTimes(2);
   });
 
   it("shows a recovery state when the database is unavailable", async () => {
@@ -184,10 +189,10 @@ describe("WidgetApp", () => {
     expect(screen.getByRole("button", { name: "Add a task" })).toBeTruthy();
   });
 
-  it("title bar: + on the left; switch, minimise, more and close on the right, in that order", async () => {
+  it("title bar: + on the left; dashboard, minimise, more and close on the right, in that order", async () => {
     const { container } = await setup();
     const keys = [...container.querySelectorAll("header.bar button")].map((b) => b.getAttribute("aria-label"));
-    expect(keys).toEqual(["Add a task", "Switch to dashboard", "Minimise", "More options", "Close"]);
+    expect(keys).toEqual(["Add a task", "Open dashboard", "Minimise", "More options", "Close"]);
     expect(container.querySelector("header.bar")?.hasAttribute("data-tauri-drag-region")).toBe(true);
   });
 
@@ -215,13 +220,13 @@ describe("WidgetApp", () => {
     expect(m.ref.api.createTask.mock.calls[0][0]).toMatchObject({ title: "Plan trip", section: "weekly" });
   });
 
-  it("Switch to dashboard key and menu entries call the API", async () => {
+  it("Open dashboard key and menu entries call the API", async () => {
     const { user } = await setup();
-    await user.click(screen.getByRole("button", { name: "Switch to dashboard" }));
+    await user.click(screen.getByRole("button", { name: "Open dashboard" }));
     expect(m.ref.api.switchToDashboard).toHaveBeenCalledWith("overview");
     await user.click(screen.getByRole("button", { name: "More options" }));
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Switch to dashboard" })).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Open dashboard" })).toBeTruthy();
     await user.click(within(menu).getByRole("menuitem", { name: "Open dashboard beside sticky" }));
     expect(m.ref.api.openMaster).toHaveBeenCalledWith(null);
   });
@@ -231,5 +236,51 @@ describe("WidgetApp", () => {
     expect(container.querySelector(".grip")).toBeNull();
     expect(container.querySelector("[data-tauri-drag-region]")).toBeNull();
     expect(screen.getByRole("button", { name: "Unlock widget position" })).toBeTruthy();
+  });
+
+  it("the task section is a disclosure: expanded by default, collapsing is saved in settings", async () => {
+    const { user } = await setup();
+    const toggle = screen.getByRole("button", { name: /^Tasks/ });
+    expect(toggle.textContent?.replace(/\s+/g, " ").trim()).toBe("Tasks · 3 left");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const region = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(region.hidden).toBe(false);
+    await user.click(toggle);
+    expect(m.ref.api.updateSettings).toHaveBeenCalledTimes(1);
+    expect(m.ref.api.updateSettings.mock.calls[0][0].widget.tasksOpen).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(region.hidden).toBe(true);
+  });
+
+  it("starts collapsed when settings say so; + expands it and opens the add row", async () => {
+    const { user } = await setup((s) => { s.widget.tasksOpen = false; });
+    const toggle = screen.getByRole("button", { name: /^Tasks/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("textbox", { name: "Sticky note text" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add a task" }));
+    expect(m.ref.api.updateSettings.mock.calls.at(-1)![0].widget.tasksOpen).toBe(true);
+    expect(await screen.findByPlaceholderText("Add a task")).toBeTruthy();
+  });
+
+  it("free text below the tasks: shows the stored note and autosaves edits", async () => {
+    m.ref.api.getWidgetNote.mockResolvedValueOnce({ ...(await m.ref.api.saveWidgetNote("<div>Pack bag</div>")) });
+    m.ref.api.saveWidgetNote.mockClear();
+    await setup();
+    const text = screen.getByRole("textbox", { name: "Sticky note text" });
+    await waitFor(() => expect(text.innerHTML).toBe("<div>Pack bag</div>"));
+    text.innerHTML = "<div>Pack bag and charger</div>";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    text.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await waitFor(() => expect(m.ref.api.saveWidgetNote).toHaveBeenCalledWith("<div>Pack bag and charger</div>"));
+  });
+
+  it("an untouched sticky creates no note", async () => {
+    await setup();
+    const text = screen.getByRole("textbox", { name: "Sticky note text" });
+    await waitFor(() => expect(text.getAttribute("contenteditable")).toBe("true"));
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    text.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(m.ref.api.saveWidgetNote).not.toHaveBeenCalled();
   });
 });

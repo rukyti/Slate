@@ -3,7 +3,7 @@
   import { onMount, type Snippet } from "svelte";
   import { api, onChange } from "../../services/api";
   import type { LibrarySort, Priority, Section, Task } from "../../types";
-  import Icon from "../../components/Icon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import ConfirmDialog from "../../components/master/ConfirmDialog.svelte";
   import { PRIORITY_LABEL, PRIORITY_ORDER, SECTION_LABEL, scheduleSummary } from "./labels";
   import { nav } from "../dashboard/nav.svelte";
@@ -90,7 +90,7 @@
     {#if tabs}{@render tabs()}{/if}
     <div class="toolbar">
       <label class="search-field small">
-        <Icon name="search" size={14} />
+        <LineIcon name="search" size={14} />
         <span class="sr-only">Search tasks</span>
         <input type="search" placeholder="Search tasks" value={text} oninput={(e) => onText(e.currentTarget.value)} />
       </label>
@@ -114,12 +114,12 @@
   {#if selected.size > 0}
     <div class="bulk-bar" role="region" aria-label="Bulk actions">
       <span>{selected.size} selected</span>
-      <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.archiveTask(id))}><Icon name="archive" size={14} /> Archive</button>
+      <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.archiveTask(id))}><LineIcon name="archive" size={14} /> Archive</button>
       {#if selTasks.some((t) => !t.paused)}
-        <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.setTaskPaused(id, true))}><Icon name="pause" size={14} /> Pause</button>
+        <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.setTaskPaused(id, true))}><LineIcon name="pause" size={14} /> Pause</button>
       {/if}
       {#if selTasks.some((t) => t.paused)}
-        <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.setTaskPaused(id, false))}><Icon name="play" size={14} /> Resume</button>
+        <button type="button" class="btn btn-sm" onclick={() => bulk((id) => api.setTaskPaused(id, false))}><LineIcon name="play" size={14} /> Resume</button>
       {/if}
       <label class="inline-field">Priority
         <select value="" onchange={(e) => { const p = e.currentTarget.value as Priority; e.currentTarget.value = ""; if (p) void bulk((id) => api.setPriority(id, p)); }}>
@@ -127,7 +127,7 @@
           {#each PRIORITY_ORDER as p (p)}<option value={p}>{PRIORITY_LABEL[p]}</option>{/each}
         </select>
       </label>
-      <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (confirmDelete = true)}><Icon name="trash" size={14} /> Delete</button>
+      <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (confirmDelete = true)}><LineIcon name="trash" size={14} /> Delete</button>
       <button type="button" class="btn btn-sm btn-ghost" onclick={() => (selected = new Set())}>Clear selection</button>
     </div>
   {/if}

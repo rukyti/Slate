@@ -59,27 +59,31 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   transition-duration: 0.01ms !important; transition-delay: 0s !important;
 }
 
-/* Higher contrast requested by the OS: solid hairlines and full-strength secondary text. */
-@media (prefers-contrast: more) {
-  :root {
-    --rule: var(--ink) !important; --rule-mid: var(--ink) !important; --rule-soft: color-mix(in srgb, var(--ink) 45%, transparent) !important;
-    --ink-2: var(--ink) !important; --w-ink-2: var(--w-ink) !important; --w-ink-3: var(--w-ink) !important;
-    --w-hair: color-mix(in srgb, var(--w-ink) 45%, transparent) !important;
-    --sn-fg-2: var(--sn-fg) !important; --sn-fg-3: var(--sn-fg) !important;
-    --sn-hair: color-mix(in srgb, var(--sn-fg) 45%, transparent) !important;
-  }
+/* Higher contrast: solid hairlines and full-strength secondary text. data-contrast="more" is set
+   by every window from Settings > Appearance > High contrast, whose default follows the OS
+   (prefers-contrast: more; see applyContrast in features/widget/theme.ts). */
+:root[data-contrast="more"] {
+  --rule: var(--ink) !important; --rule-mid: var(--ink) !important; --rule-soft: color-mix(in srgb, var(--ink) 45%, transparent) !important;
+  --ink-2: var(--ink) !important; --w-ink-2: var(--w-ink) !important; --w-ink-3: var(--w-ink) !important;
+  --w-hair: color-mix(in srgb, var(--w-ink) 45%, transparent) !important;
+  --sn-fg-2: var(--sn-fg) !important; --sn-fg-3: var(--sn-fg) !important;
+  --sn-hair: color-mix(in srgb, var(--sn-fg) 45%, transparent) !important;
 }
 
 /* Windows High Contrast / forced colours: system colours for focus, selection and checkmarks. */
 @media (forced-colors: active) {
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   :is([aria-pressed="true"], [aria-current="page"], [role="radio"][aria-checked="true"], [role="tab"][aria-selected="true"],
-      [role="switch"][aria-checked="true"], .lcd-key.on, .check.on) {
+      [role="switch"][aria-checked="true"], .check.on) {
     forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; border-color: Highlight !important;
   }
-  :is([role="tab"], [role="radio"], [role="switch"], .check, .switch, .btn, .key, .lcd-key, .tb-key, .bkey, .sn-key) { border: 1px solid ButtonText; }
+  :is([role="tab"], [role="radio"], [role="switch"], .check, .switch, .btn, .key, .tb-key, .bkey, .sn-key) { border: 1px solid ButtonText; }
   .progress, .progress-fill { forced-color-adjust: none; }
   .progress { background: Canvas; border: 1px solid CanvasText; }
   .progress-fill { background: Highlight; }
   .zoom-hud, .skip-link { border: 1px solid CanvasText; }
+  /* The bar colour is dropped, so a line keeps the title bars apart from the body. */
+  .bar, .sn-bar { border-bottom: 1px solid CanvasText; }
+  /* In a colour picker the colour is the information. */
+  .nm-swatch, .tint-sw { forced-color-adjust: none; }
 }

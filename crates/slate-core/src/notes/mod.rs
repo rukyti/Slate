@@ -3,7 +3,7 @@
 //! Content is stored as a sanitised HTML subset (`sanitize`) together with a derived plain
 //! text used for search, previews and the title. Each open note is a desktop window labelled
 //! `note-<id>`; its geometry lives in `window_positions` under that label and is removed when
-//! the note is deleted. Archiving closes a note; only archived notes can be deleted.
+//! the note is deleted. Archiving closes a note; deleting removes it for good.
 pub mod sanitize;
 #[cfg(test)]
 mod tests;
@@ -41,7 +41,7 @@ pub fn note_id_from_label(label: &str) -> Option<Id> {
 }
 
 const COLS: &str =
-    "id, content_html, content_text, color, always_on_top, open, archived_at, created_at, updated_at";
+    "id, content_html, content_text, color, always_on_top, open, archived_at, created_at, updated_at, tasks_open";
 
 fn row_to_note(r: &Row) -> rusqlite::Result<Note> {
     let text: String = r.get(2)?;
@@ -58,6 +58,7 @@ fn row_to_note(r: &Row) -> rusqlite::Result<Note> {
         archived: archived_at.is_some(),
         created_at: r.get(7)?,
         updated_at: r.get(8)?,
+        tasks_open: r.get::<_, i64>(9)? != 0,
         archived_at,
     })
 }
@@ -143,9 +144,9 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Create an empty note (colour defaults to purple).
+    /// Create an empty note (colour defaults to the note colour in Appearance settings).
     pub fn create_note(&mut self, color: Option<NoteColor>, open: bool) -> CoreResult<Note> {
-        let color = color.unwrap_or(NoteColor::Purple);
+        let color = color.unwrap_or(self.settings().appearance.note_color);
         let now = fmt_utc(self.now());
         self.conn.execute(
             "INSERT INTO notes(color, open, created_at, updated_at) VALUES(?1, ?2, ?3, ?3)",
@@ -196,6 +197,50 @@ impl Store {
         self.get_note(id)
     }
 
+    /// Expand or collapse the note's task section (view state: `updated_at` is unchanged).
+    pub fn set_note_tasks_open(&mut self, id: Id, open: bool) -> CoreResult<Note> {
+        let n = self.conn.execute(
+            "UPDATE notes SET tasks_open = ?2 WHERE id = ?1",
+            params![id, open],
+        )?;
+        if n == 0 {
+            return Err(CoreError::not_found("note"));
+        }
+        self.get_note(id)
+    }
+
+    /// The note behind the main sticky's free text, if it has one that is still active.
+    pub fn widget_note(&self) -> CoreResult<Option<Note>> {
+        let Some(id) = self.settings().widget.note_id else {
+            return Ok(None);
+        };
+        match self.get_note(id) {
+            Ok(n) if !n.archived => Ok(Some(n)),
+            Ok(_) | Err(CoreError::NotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Autosave of the main sticky's text. The note is created on the first save (so an unused
+    /// sticky leaves nothing in the notes library), and again if the old one was archived or
+    /// deleted. Returns the note, whether it changed, and whether settings changed.
+    pub fn save_widget_note(&mut self, html: &str) -> CoreResult<(Note, bool, bool)> {
+        if let Some(n) = self.widget_note()? {
+            let (note, changed) = self.save_note_content(n.id, html)?;
+            return Ok((note, changed, false));
+        }
+        let clean = clean_html(html)?;
+        if clean.html.is_empty() {
+            return Err(CoreError::invalid("nothing to save"));
+        }
+        let note = self.create_note(None, false)?;
+        let mut s = self.settings().clone();
+        s.widget.note_id = Some(note.id);
+        self.save_settings(s)?;
+        let (note, _) = self.save_note_content(note.id, html)?;
+        Ok((note, true, true))
+    }
+
     /// Mark a note's window as shown/hidden. Archived notes cannot be opened (restore first).
     pub fn set_note_open(&mut self, id: Id, open: bool) -> CoreResult<Note> {
         let note = self.get_note(id)?;
@@ -239,14 +284,9 @@ impl Store {
         self.get_note(id)
     }
 
-    /// Permanently delete an archived note and its saved window geometry.
+    /// Permanently delete a note and its saved window geometry.
     pub fn delete_note(&mut self, id: Id) -> CoreResult<()> {
-        let note = self.get_note(id)?;
-        if !note.archived {
-            return Err(CoreError::invalid(
-                "only archived notes can be deleted; archive it first",
-            ));
-        }
+        self.get_note(id)?;
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
         tx.execute(

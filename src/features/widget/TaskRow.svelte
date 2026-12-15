@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import type { Occurrence } from "../../types";
-  import LineIcon from "./LineIcon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import { settings } from "../../stores/settings.svelte";
   import { setFormatPrefs } from "../../utils/format";
   import { occurrenceChips } from "./occurrenceMeta";

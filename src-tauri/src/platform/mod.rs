@@ -203,15 +203,6 @@ pub fn expected_outcome(mode: DesktopMode, session: &SessionInfo) -> LayerOutcom
     }
 }
 
-/// Re-apply OS styles that tao rewrites whenever window flags change (Windows only; covers
-/// the widget and every layered note window).
-pub fn after_widget_style_change(app: &AppHandle) {
-    #[cfg(windows)]
-    windows::reapply_styles(app);
-    #[cfg(not(windows))]
-    let _ = app;
-}
-
 /// Let a user-requested minimise through the Desktop-mode minimise guard (Windows only).
 pub fn allow_user_minimize(window: &WebviewWindow) {
     #[cfg(windows)]
@@ -231,9 +222,9 @@ pub fn notes(session: &SessionInfo, layer: LayerOutcome, tray_available: bool) -
     let mut n = Vec::new();
     match layer {
         LayerOutcome::KeepBelowDesktopAware => n.push(
-            "Desktop mode on Windows keeps the widget at the bottom of the window stack (clicking it does not raise it), hides it from \
-             Alt+Tab and the taskbar, and brings it back above the desktop when you use Show desktop (Win+D). It is not embedded inside \
-             Explorer's desktop window."
+            "Desktop mode on Windows keeps the widget and notes at the bottom of the window stack until you switch to them (click, \
+             Alt+Tab or the taskbar), and brings them back above the desktop when you use Show desktop (Win+D). They are not embedded \
+             inside Explorer's desktop window."
                 .into(),
         ),
         LayerOutcome::KeepBelow => n.push(

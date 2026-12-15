@@ -82,8 +82,14 @@ export function isOvernight(start: string, end: string): boolean {
 
 // ---- blocks ------------------------------------------------------------------------------------
 
+/** True for a one-off event on a date (laid over the week, never part of its weekly blocks). */
+export function isDated(b: ScheduleBlock | TemplateBlock | BlockInput): b is ScheduleBlock {
+  return "eventId" in b && b.eventId != null;
+}
+
+/** Weekly blocks as editor rows; one-off dated events are left out. */
 export function toInputs(blocks: (ScheduleBlock | TemplateBlock | BlockInput)[]): BlockInput[] {
-  return blocks.map((b) => ({ weekday: b.weekday, start: b.start, end: b.end, label: b.label, color: b.color ?? "slate" }));
+  return blocks.filter((b) => !isDated(b)).map((b) => ({ weekday: b.weekday, start: b.start, end: b.end, label: b.label, color: b.color ?? "slate" }));
 }
 
 export function sortInputs(blocks: BlockInput[]): BlockInput[] {
@@ -98,6 +104,13 @@ export function shiftBlocks(weekdayMask: number, start: string, end: string, lab
 }
 
 export type BlockErrors = Record<number, string>;
+
+/** A one-off event in the week editor: `eventId` null until it is saved. */
+export interface DatedEvent { eventId: number | null; date: string; start: string; end: string; label: string; color: EventColor }
+
+export function toDatedEvents(blocks: ScheduleBlock[]): DatedEvent[] {
+  return blocks.filter(isDated).map((b) => ({ eventId: b.eventId, date: b.date, start: b.start, end: b.end, label: b.label, color: b.color ?? "slate" }));
+}
 
 /** Client-side validation; Rust re-validates. Returns errors keyed by row index. */
 export function validateBlocks(blocks: BlockInput[]): BlockErrors {
@@ -136,6 +149,8 @@ export interface Segment {
   continuesNext: boolean;
   /** Continued from the previous day (overnight block). */
   continuedFrom: boolean;
+  /** Id of the one-off dated event this segment belongs to, if any. */
+  eventId: number | null;
   lane: number;
   lanes: number;
 }
@@ -149,16 +164,17 @@ export interface WeekLayout {
 /**
  * Splits blocks into per-day segments (overnight blocks continue on the next day; pass the
  * previous Sunday's blocks too so a Sunday-night event shows on Monday), assigns
- * side-by-side lanes for overlaps and picks the visible hour range (06:00–24:00, expanded to fit).
+ * side-by-side lanes for overlaps and picks the visible hour range (06:00–22:00, expanded to
+ * fit anything earlier or later).
  */
-export function layoutWeek(monday: string, blocks: ScheduleBlock[], minStartHour = 6): WeekLayout {
+export function layoutWeek(monday: string, blocks: ScheduleBlock[], minStartHour = 6, minEndHour = 22): WeekLayout {
   const segs: Omit<Segment, "lane" | "lanes">[] = [];
   blocks.forEach((b, i) => {
     const day = daysBetween(monday, b.date);
     if (!isTime(b.start) || !isTime(b.end)) return;
     const s = toMinutes(b.start), e = toMinutes(b.end);
     const overnight = e <= s;
-    const base = { label: b.label, start: b.start, end: b.end, color: b.color ?? "slate" };
+    const base = { label: b.label, start: b.start, end: b.end, color: b.color ?? "slate", eventId: b.eventId ?? null };
     if (day >= 0 && day <= 6) {
       segs.push({ ...base, key: `${i}a`, day, startMin: s, endMin: overnight ? DAY_MIN : e, continuesNext: overnight && e > 0, continuedFrom: false });
     }
@@ -179,7 +195,8 @@ export function layoutWeek(monday: string, blocks: ScheduleBlock[], minStartHour
     out.push(...placed);
   }
   const earliest = out.reduce((m, s) => Math.min(m, s.startMin), minStartHour * 60);
-  return { startHour: Math.floor(earliest / 60), endHour: 24, segments: out };
+  const latest = out.reduce((m, s) => Math.max(m, s.endMin), minEndHour * 60);
+  return { startHour: Math.floor(earliest / 60), endHour: Math.ceil(latest / 60), segments: out };
 }
 
 // ---- deadlines ---------------------------------------------------------------------------------
@@ -221,6 +238,69 @@ export function placeDeadlines(monday: string, deadlines: Occurrence[], resetTim
     out.push({ occ: o, day, minute, conflict: seriousConflicts(o.conflicts).length > 0 });
   }
   return out;
+}
+
+// ---- typed dates -------------------------------------------------------------------------------
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Month index (0-11) for "dec", "december", "sept"…; -1 when it isn't one. */
+function monthOf(word: string): number {
+  return word.length < 3 ? -1 : MONTHS.findIndex((m) => m.startsWith(word));
+}
+
+/** "YYYY-MM-DD" when y/m/d is a real date, else null. `m` is 0-11. */
+function ymd(y: number, m: number, d: number): string | null {
+  const t = new Date(y, m, d);
+  return t.getFullYear() === y && t.getMonth() === m && t.getDate() === d ? toDateString(t) : null;
+}
+
+/** First date on or after `today` with this day (and month, if given); skips short months. */
+function nextDate(today: string, day: number, month?: number): string | null {
+  const t = parseDate(today);
+  for (let i = 0; i < 12 * 8; i++) {
+    const at = new Date(t.getFullYear(), t.getMonth() + i, 1);
+    if (month != null && at.getMonth() !== month) continue;
+    const d = ymd(at.getFullYear(), at.getMonth(), day);
+    if (d && d >= today) return d;
+  }
+  return null;
+}
+
+/**
+ * Reads a typed day so nobody has to look up which weekday a date falls on: "16", "16th",
+ * "16 dec", "dec 16", "december 16th", "16/12" or "16.12" (day first; "12/16" is read the other way
+ * round when only that makes sense), "2026-12-16", "today", "tomorrow". A date without a
+ * year resolves to the next matching date on or after `today`. Returns "YYYY-MM-DD" or null.
+ */
+export function parseDayInput(text: string, today: string): string | null {
+  const s = text.trim().toLowerCase().replace(/,|\.(?= |$)/g, " ").replace(/\s+/g, " ").trim();
+  if (s === "today") return today;
+  if (s === "tomorrow") return addDays(today, 1);
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) return ymd(+m[1], +m[2] - 1, +m[3]);
+  const year = (y: string | undefined) => (y ? (y.length === 2 ? 2000 + +y : +y) : undefined);
+  const pick = (day: number, month: number, y?: number) => (y != null ? ymd(y, month, day) : nextDate(today, day, month));
+  m = /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(s);
+  if (m) return nextDate(today, +m[1]);
+  m = /^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]+)(?: (\d{4}))?$/.exec(s);
+  if (m && monthOf(m[2]) >= 0) return pick(+m[1], monthOf(m[2]), year(m[3]));
+  m = /^([a-z]+) (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?$/.exec(s);
+  if (m && monthOf(m[1]) >= 0) return pick(+m[2], monthOf(m[1]), year(m[3]));
+  m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?$/.exec(s);
+  if (m) {
+    let [d, mo] = [+m[1], +m[2]];
+    if (mo > 12 && d <= 12) [d, mo] = [mo, d];
+    return mo >= 1 && mo <= 12 ? pick(d, mo - 1, year(m[3])) : null;
+  }
+  return null;
+}
+
+/** "Wed 16 Dec 2026": unambiguous whatever the date-format setting. */
+export function formatDayPreview(date: string): string {
+  const d = parseDate(date);
+  return `${WEEKDAY_SHORT[weekdayOf(date)]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 // ---- task editor helpers -----------------------------------------------------------------------

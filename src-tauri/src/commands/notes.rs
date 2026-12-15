@@ -6,7 +6,7 @@ use slate_core::models::{Note, NoteColor, NoteQuery, Section, Task};
 use tauri::{AppHandle, Manager, State};
 
 use super::{check_id, mutate};
-use crate::events::{self, SCOPE_NOTES, SCOPE_OCCURRENCES, SCOPE_TASKS};
+use crate::events::{self, SCOPE_NOTES, SCOPE_OCCURRENCES, SCOPE_SETTINGS, SCOPE_TASKS};
 use crate::state::{invalid, AppState, CmdResult};
 use crate::windows::notes as win;
 
@@ -72,9 +72,41 @@ pub fn set_note_always_on_top(app: AppHandle, id: i64, on_top: bool) -> CmdResul
 }
 
 #[tauri::command(async)]
+pub fn set_note_tasks_open(app: AppHandle, id: i64, open: bool) -> CmdResult<Note> {
+    let id = check_id(id)?;
+    mutate(&app, SCOPES, |s| s.set_note_tasks_open(id, open))
+}
+
+/// Opening the main sticky's own note from the library shows the sticky instead of a second
+/// window editing the same text.
+#[tauri::command(async)]
 pub fn open_note(app: AppHandle, id: i64) -> CmdResult<()> {
     let id = check_id(id)?;
+    let state = app.state::<AppState>();
+    if state.settings().widget.note_id == Some(id) {
+        return crate::windows::show_widget(&app, true, true);
+    }
     win::open_note(&app, id)
+}
+
+#[tauri::command(async)]
+pub fn get_widget_note(state: State<'_, AppState>) -> CmdResult<Option<Note>> {
+    state.read(|s| s.widget_note())
+}
+
+#[tauri::command(async)]
+pub fn save_widget_note(app: AppHandle, html: String) -> CmdResult<Note> {
+    if html.len() > MAX_HTML_ARG_BYTES {
+        return Err(invalid("note is too long (limit 200 KB)"));
+    }
+    let state = app.state::<AppState>();
+    let (note, changed, created) = state.write(|s| s.save_widget_note(&html))?;
+    if created {
+        events::changed(&app, &[SCOPE_NOTES, SCOPE_SETTINGS]);
+    } else if changed {
+        events::changed(&app, SCOPES);
+    }
+    Ok(note)
 }
 
 #[tauri::command(async)]

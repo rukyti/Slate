@@ -7,7 +7,7 @@
   import type { Snippet } from "svelte";
   import { tick } from "svelte";
   import type { Occurrence, Section, WidgetSection } from "../../types";
-  import LineIcon from "./LineIcon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import TaskRow from "./TaskRow.svelte";
   import { insertionIndex, moveAmongVisible, slotToIndex } from "./reorder";
   import { SECTION_LABELS } from "./tabs";

@@ -2,13 +2,19 @@
 import type { EventColor } from "./EventColor";
 
 /**
- * A concrete commitment on a date (from a customised week or the default template).
+ * A concrete commitment on a date (from a customised week, the default template or a
+ * one-off dated event).
  */
 export type ScheduleBlock = { 
 /**
- * Row id for customised weeks; None when it comes from the default template.
+ * Row id for customised weeks; None when it comes from the default template or an event.
  */
-id: number | null, date: string, weekday: number, start: string, end: string, label: string, color: EventColor, 
+id: number | null, 
+/**
+ * Set for a one-off event on a specific date. Such blocks are not part of the weekly
+ * schedule: editing the week or saving it as a template leaves them out.
+ */
+eventId: number | null, date: string, weekday: number, start: string, end: string, label: string, color: EventColor, 
 /**
  * Absolute instants (resolved in the local zone; end on the next day for overnight blocks).
  */

@@ -24,18 +24,6 @@ export function pct(rate: number | null): string {
   return rate == null ? "–" : `${Math.round(rate)} %`;
 }
 
-/** Stacked segments for one day's bar, bottom to top; zero-value segments are omitted. */
-export interface Segment { kind: "completed" | "missed" | "skipped" | "pending"; value: number }
-export function daySegments(d: DayStat): Segment[] {
-  const segs: Segment[] = [
-    { kind: "completed", value: d.completed },
-    { kind: "missed", value: d.missed },
-    { kind: "skipped", value: d.skipped },
-    { kind: "pending", value: d.pending },
-  ];
-  return segs.filter((s) => s.value > 0);
-}
-
 /** "Nice" axis maximum ≥ v (1, 2, 5 × 10^n). */
 export function niceMax(v: number): number {
   if (v <= 0) return 1;

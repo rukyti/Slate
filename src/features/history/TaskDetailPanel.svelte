@@ -4,7 +4,7 @@
   import { api, onChange } from "../../services/api";
   import type { ActivityEvent, DelayChoice, Occurrence, TaskDetail } from "../../types";
   import { formatDate, formatDateTime } from "../../utils/format";
-  import Icon from "../../components/Icon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import Dialog from "../../components/master/Dialog.svelte";
   import ConfirmDialog from "../../components/master/ConfirmDialog.svelte";
   import Menu, { type MenuItem } from "../../components/master/Menu.svelte";
@@ -134,7 +134,7 @@
 <aside class="detail-panel" aria-labelledby="detail-title" tabindex="-1" bind:this={panel} {onkeydown}>
   <header class="detail-head">
     <h2 id="detail-title">{detail?.task.title ?? "Task"}</h2>
-    <button type="button" class="icon-btn" aria-label="Close details" onclick={onclose}><Icon name="close" /></button>
+    <button type="button" class="icon-btn" aria-label="Close details" onclick={onclose}><LineIcon name="close" size={16} /></button>
   </header>
 
   {#if error}
@@ -146,19 +146,19 @@
     {@const cur = detail.current}
     <div class="detail-body">
       <div class="detail-actions" role="toolbar" aria-label="Task actions">
-        <button type="button" class="btn btn-sm" onclick={edit} disabled={!!t.archivedUtc}><Icon name="edit" size={14} /> Edit</button>
+        <button type="button" class="btn btn-sm" onclick={edit} disabled={!!t.archivedUtc}><LineIcon name="edit" size={14} /> Edit</button>
         {#if !t.archivedUtc}
           <button type="button" class="btn btn-sm" onclick={() => act(() => api.setTaskPaused(t.id, !t.paused))}>
-            <Icon name={t.paused ? "play" : "pause"} size={14} /> {t.paused ? "Resume" : "Pause"}
+            <LineIcon name={t.paused ? "play" : "pause"} size={14} /> {t.paused ? "Resume" : "Pause"}
           </button>
         {/if}
-        <button type="button" class="btn btn-sm" onclick={() => act(async () => { const c = await api.duplicateTask(t.id); nav.openTask(c.id); })}><Icon name="copy" size={14} /> Duplicate</button>
+        <button type="button" class="btn btn-sm" onclick={() => act(async () => { const c = await api.duplicateTask(t.id); nav.openTask(c.id); })}><LineIcon name="copy" size={14} /> Duplicate</button>
         {#if t.archivedUtc}
-          <button type="button" class="btn btn-sm" onclick={() => act(() => api.restoreTask(t.id))}><Icon name="undo" size={14} /> Restore</button>
+          <button type="button" class="btn btn-sm" onclick={() => act(() => api.restoreTask(t.id))}><LineIcon name="undo" size={14} /> Restore</button>
         {:else}
-          <button type="button" class="btn btn-sm" onclick={() => act(() => api.archiveTask(t.id))}><Icon name="archive" size={14} /> Archive</button>
+          <button type="button" class="btn btn-sm" onclick={() => act(() => api.archiveTask(t.id))}><LineIcon name="archive" size={14} /> Archive</button>
         {/if}
-        <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (dialog = "delete")}><Icon name="trash" size={14} /> Delete</button>
+        <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (dialog = "delete")}><LineIcon name="trash" size={14} /> Delete</button>
       </div>
       {#if actionError}<p class="banner banner-error" role="alert">{actionError}</p>{/if}
 
@@ -187,12 +187,12 @@
             </div>
             <div class="row-actions">
               {#if cur.outcome === "completed"}
-                <button type="button" class="btn btn-sm" onclick={() => act(() => api.uncompleteOccurrence(cur.id))}><Icon name="undo" size={14} /> Mark not done</button>
+                <button type="button" class="btn btn-sm" onclick={() => act(() => api.uncompleteOccurrence(cur.id))}><LineIcon name="undo" size={14} /> Mark not done</button>
               {:else if cur.outcome === "skipped"}
-                <button type="button" class="btn btn-sm" onclick={() => act(() => api.unskipOccurrence(cur.id))}><Icon name="undo" size={14} /> Undo skip</button>
+                <button type="button" class="btn btn-sm" onclick={() => act(() => api.unskipOccurrence(cur.id))}><LineIcon name="undo" size={14} /> Undo skip</button>
               {:else if cur.outcome === "pending"}
-                <button type="button" class="btn btn-sm btn-primary" onclick={() => act(() => api.completeOccurrence(cur.id))}><Icon name="check" size={14} /> Complete</button>
-                <button type="button" class="btn btn-sm" onclick={() => { skipReason = ""; dialog = "skip"; }}><Icon name="skip" size={14} /> Skip</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick={() => act(() => api.completeOccurrence(cur.id))}><LineIcon name="check" size={14} /> Complete</button>
+                <button type="button" class="btn btn-sm" onclick={() => { skipReason = ""; dialog = "skip"; }}><LineIcon name="skip" size={14} /> Skip</button>
                 <Menu label="Delay" items={delayItems} />
                 {#if cur.delayCount > 0}
                   <button type="button" class="btn btn-sm btn-ghost" onclick={() => act(() => api.undoDelay(cur.id))}>Undo delay</button>

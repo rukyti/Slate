@@ -45,14 +45,6 @@ export function formatLongDate(d: string | Date): string {
 
 export function formatDateTime(iso: string): string { return `${formatDate(iso)}, ${formatTime(iso)}`; }
 
-/** Relative description for deadlines: "in 2 h", "3 h ago", "tomorrow". */
-export function relativeTo(iso: string, now = new Date()): string {
-  const diffMin = Math.round((new Date(iso).getTime() - now.getTime()) / 60000);
-  const abs = Math.abs(diffMin);
-  const unit = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} d`;
-  return diffMin >= 0 ? `in ${unit}` : `${unit} ago`;
-}
-
 /** Format a wall-clock "HH:MM" string per the time-format preference (e.g. "17:00" / "5:00 PM"). */
 export function formatHm(hm: string): string {
   const [h, m] = hm.split(":").map(Number);

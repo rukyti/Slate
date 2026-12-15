@@ -1,15 +1,16 @@
 <!--
   The "···" menu of a sticky note: colour swatches, Always on top, Convert selection to task
-  (with a Today / This week / This month picker), Open notes library, Archive note. It is drawn
+  (with a Today / This week / This month picker), Open dashboard, Open notes library, Archive note. It is drawn
   inside the note window (not a native menu) so the swatches can be shown; it stays within the
   window and scrolls when the note is small. Arrow keys move, Escape closes.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import type { NoteColor, Section } from "../../types";
+  import { moveFocus } from "../../utils/focus";
   import { NOTE_COLOR_ORDER, NOTE_COLORS } from "./colors";
 
-  let { color, alwaysOnTop, selection, onclose, oncolor, ontop, onconvert, onlibrary, onarchive }: {
+  let { color, alwaysOnTop, selection, onclose, oncolor, ontop, onconvert, ondashboard, onlibrary, onarchive }: {
     color: NoteColor;
     alwaysOnTop: boolean;
     /** Text selected in the note when the menu opened ("" = none). */
@@ -18,6 +19,7 @@
     oncolor: (c: NoteColor) => void;
     ontop: () => void;
     onconvert: (section: Section) => void;
+    ondashboard: () => void;
     onlibrary: () => void;
     onarchive: () => void;
   } = $props();
@@ -31,21 +33,14 @@
   let el: HTMLDivElement | undefined = $state();
   let converting = $state(false);
 
-  function items(): HTMLButtonElement[] {
-    return el ? [...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")] : [];
-  }
-
   onMount(() => {
     el?.querySelector<HTMLButtonElement>("[aria-checked='true'][data-swatch], button:not(:disabled)")?.focus();
   });
 
   function onkeydown(e: KeyboardEvent) {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || ((e.key === "ArrowRight" || e.key === "ArrowLeft") && (document.activeElement as HTMLElement)?.dataset.swatch)) {
       e.preventDefault();
-      const d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
-      list[(i + d + list.length) % list.length]?.focus();
+      if (el) moveFocus([...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")], e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1);
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -97,6 +92,9 @@
     </div>
   {/if}
   <div class="nm-sep" role="separator"></div>
+  <button type="button" class="nm-item" role="menuitem" onclick={ondashboard}>
+    <span class="nm-check" aria-hidden="true"></span><span class="nm-text">Open dashboard</span>
+  </button>
   <button type="button" class="nm-item" role="menuitem" onclick={onlibrary}>
     <span class="nm-check" aria-hidden="true"></span><span class="nm-text">Open notes library</span>
   </button>

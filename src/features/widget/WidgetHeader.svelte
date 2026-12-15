@@ -1,11 +1,11 @@
 <!--
   Widget title bar (Windows Sticky Notes style): a thin bar in the accent colour. Left: "+"
-  (add a task). Right, in order: the lock key (only when locked), "Switch to dashboard" (the
-  mode key, immediately left of the window keys), minimise, "···" menu and close. The whole bar
+  (add a task). Right, in order: the lock key (only when locked), "Open dashboard" (the mode
+  key, immediately left of the window keys), minimise, "···" menu and close. The whole bar
   except the keys is the window drag region, unless the position is locked.
 -->
 <script lang="ts">
-  import LineIcon from "./LineIcon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
 
   let { locked, addTitle, onadd, onmore, onunlock, ondashboard, onminimize, onclose }: {
     locked: boolean;
@@ -37,9 +37,8 @@
       <LineIcon name="lock" size={11} />
     </button>
   {/if}
-  <button type="button" class="bkey" title="Switch to dashboard (the sticky comes back when you close it)"
-    aria-label="Switch to dashboard" onclick={ondashboard}>
-    <LineIcon name="sticky" size={11} />
+  <button type="button" class="bkey" title="Open dashboard" aria-label="Open dashboard" onclick={ondashboard}>
+    <LineIcon name="dashboard" size={11} />
   </button>
   <button type="button" class="bkey" title="Minimise" aria-label="Minimise" onclick={onminimize}>
     <LineIcon name="minimize" size={11} />

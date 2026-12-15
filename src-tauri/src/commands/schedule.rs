@@ -3,7 +3,7 @@
 //! and wake the scheduler; reads neither.
 use chrono::NaiveDate;
 use slate_core::models::{
-    BlockInput, Conflict, ScheduleBlock, ScheduleTemplate, WeekAgenda, WeekSchedule,
+    BlockInput, Conflict, EventColor, ScheduleBlock, ScheduleTemplate, WeekAgenda, WeekSchedule,
 };
 use slate_core::time::parse_date;
 use tauri::{AppHandle, State};
@@ -108,6 +108,29 @@ pub fn save_week_as_template(
 ) -> CmdResult<ScheduleTemplate> {
     let d = date_arg(&week_of, "weekOf")?;
     mutate(&app, SCOPES, |s| s.save_week_as_template(d, name))
+}
+
+/// One-off event on a date (an exam, an appointment); times "HH:MM", end <= start = overnight.
+#[tauri::command(async)]
+pub fn add_event(
+    app: AppHandle,
+    date: String,
+    start: String,
+    end: String,
+    label: String,
+    color: EventColor,
+) -> CmdResult<ScheduleBlock> {
+    let d = date_arg(&date, "date")?;
+    if start.len() > 16 || end.len() > 16 || label.len() > 1024 {
+        return Err(invalid("event is too long"));
+    }
+    mutate(&app, SCOPES, |s| s.add_event(d, start, end, label, color))
+}
+
+#[tauri::command(async)]
+pub fn delete_event(app: AppHandle, id: i64) -> CmdResult<()> {
+    let id = check_id(id)?;
+    mutate(&app, SCOPES, |s| s.delete_event(id))
 }
 
 #[tauri::command(async)]

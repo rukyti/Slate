@@ -11,7 +11,7 @@ the current platform actually achieved in `widgetLayerEffective`:
 
 | Value | Meaning |
 |---|---|
-| `keep-below-desktop-aware` | Windows only. Bottom of the z-order, out of Alt+Tab/taskbar, and brought back over the desktop on Show desktop (Win+D). |
+| `keep-below-desktop-aware` | Windows only. Bottom of the z-order until switched to (click, Alt+Tab, taskbar), and brought back over the desktop on Show desktop (Win+D). |
 | `keep-below` | The window manager is asked to keep the widget below normal windows. |
 | `keep-below-xwayland` | Keep-below through XWayland on a Wayland session (KDE Plasma, Desktop mode). |
 | `normal-window` | Ordinary non-topmost window. |
@@ -48,13 +48,18 @@ Investigation:
 What Slate does (`platform/windows.rs`):
 
 * **Bottom mode**: tao's `always_on_bottom` places the window at `HWND_BOTTOM` and forces
-  `hwndInsertAfter = HWND_BOTTOM` in every `WM_WINDOWPOSCHANGING`, so clicking or dragging the
-  widget never raises it above other applications. `WS_EX_TOOLWINDOW` (and no
-  `WS_EX_APPWINDOW`) keeps it out of Alt+Tab; the taskbar button is removed with
-  `ITaskbarList::DeleteTab` (tao's `skip_taskbar`). tao rewrites the extended style whenever
-  its window flags change, so Slate re-applies `WS_EX_TOOLWINDOW` after each change.
-* **Desktop mode** = Bottom mode plus an out-of-context `SetWinEventHook` (no DLL, no
-  injection; the callback runs on Slate's own UI thread):
+  `hwndInsertAfter = HWND_BOTTOM` in every `WM_WINDOWPOSCHANGING`, which on its own would keep
+  the window behind other apps even after Alt+Tab or a click. An out-of-context
+  `SetWinEventHook` for `EVENT_SYSTEM_FOREGROUND` (no DLL, no injection; the callback runs on
+  Slate's own UI thread) handles that:
+  * when the widget or a note becomes the foreground window (click, Alt+Tab, taskbar), the
+    widget and every bottom-pinned note are lifted: keep-below is cleared and the window is
+    moved to `HWND_TOP` with `SWP_NOACTIVATE`;
+  * when another application becomes foreground they return to `HWND_BOTTOM`. Slate's own
+    windows (dashboard, quick add, dialogs) leave the layers as they are.
+  The widget keeps its taskbar button; notes have none (`ITaskbarList::DeleteTab`, tao's
+  `skip_taskbar`) but are ordinary app windows, so both appear in Alt+Tab.
+* **Desktop mode** = Bottom mode plus:
   * `EVENT_SYSTEM_FOREGROUND`: when the desktop (`Progman` or `WorkerW` class) becomes the
     foreground window and no visible, non-minimised, non-cloaked application window overlaps
     the widget (which is the situation after Show desktop / Win+D, or after clicking an empty
@@ -63,10 +68,11 @@ What Slate does (`platform/windows.rs`):
     anything. As soon as any other window becomes foreground, it returns to `HWND_BOTTOM`.
   * `EVENT_SYSTEM_MINIMIZESTART` (own process only): if the system minimises the widget it is
     restored with `SW_SHOWNOACTIVATE`.
-  * The hooks are removed when the mode changes or the widget closes.
-* **Normal mode**: ordinary window (no keep-below, no hook; still no taskbar button).
-* Startup never steals focus: the widget is created visible with `focused(false)`, which tao
-  shows with `SW_SHOWNOACTIVATE`.
+  * The hooks are removed when no window needs them any more (mode change, windows closed).
+* **Normal mode**: ordinary window (no keep-below, no hook).
+* Autostart never steals focus: the widget is created visible with `focused(false)`, which
+  tao shows with `SW_SHOWNOACTIVATE`. Showing it from the tray, a shortcut, a second launch
+  or the dashboard's switch button focuses it, which lifts it as above.
 
 Known limitations (untested here, to verify on real Windows): behaviour with Windows 11
 "Desktop peek" (hover at the taskbar corner) is unknown; the overlap test treats any visible
@@ -129,12 +135,13 @@ not transparent). Layering per note:
   Wayland the compositor may ignore it, like keep-below.
 * Otherwise the note gets **the widget's treatment for `settings.widget.desktopMode`**,
   re-applied when the mode changes:
-  * Windows: Bottom/Desktop = `HWND_BOTTOM` + `WS_EX_TOOLWINDOW`; Desktop mode also registers
-    the note with the same foreground/minimise `SetWinEventHook` as the widget, so each note
-    that nothing else overlaps is raised over the desktop on Show desktop (Win+D) and dropped
-    back to the bottom when another window becomes foreground. The widget and notes share one
-    registry; the hooks are installed while any registered window is in Desktop mode.
-    Untested here (type-checked only).
+  * Windows: Bottom/Desktop = `HWND_BOTTOM`, lifted with the widget when Slate is switched
+    to; Desktop mode also registers the note with the same minimise hook as the widget, so each
+    note that nothing else overlaps is raised over the desktop on Show desktop (Win+D) and
+    dropped back to the bottom when another window becomes foreground. The widget and notes
+    share one registry; the foreground hook is installed while any registered window is
+    bottom-pinned, the minimise hook while any is in Desktop mode. Untested here
+    (type-checked only).
   * Linux X11 / XWayland: keep-below + skip taskbar/pager, sticky in Desktop mode (same
     hints as the widget). Native Wayland: ordinary window.
   * Normal mode: ordinary window.

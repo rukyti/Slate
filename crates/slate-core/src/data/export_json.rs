@@ -188,7 +188,26 @@ fn load_schedule(conn: &Connection) -> CoreResult<ScheduleDoc> {
             });
         }
     }
-    Ok(ScheduleDoc { templates, weeks })
+    let mut st = conn.prepare(
+        "SELECT date, start_time, end_time, label, color FROM schedule_events
+          ORDER BY date, start_time, end_time, id",
+    )?;
+    let events = st
+        .query_map([], |r| {
+            Ok(ScheduleEventDoc {
+                date: r.get(0)?,
+                start: r.get(1)?,
+                end: r.get(2)?,
+                label: r.get(3)?,
+                color: Some(r.get(4)?),
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(ScheduleDoc {
+        templates,
+        weeks,
+        events,
+    })
 }
 
 impl Store {

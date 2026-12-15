@@ -8,7 +8,7 @@ import type {
   ExportResult, Heatmap, ImportReport, LibraryQuery, NewTask, Occurrence, Outcome, OverviewStats, Page,
   PlatformInfo, Priority, Section, Settings, ShortcutAction, ShortcutStatus, StatsRange, Task, TaskDetail,
   TaskListQuery, TaskUpdate, TodayProgress, WidgetView, ErrorPayload,
-  BlockInput, Conflict, ScheduleBlock, ScheduleTemplate, WeekAgenda, WeekSchedule,
+  BlockInput, Conflict, EventColor, ScheduleBlock, ScheduleTemplate, WeekAgenda, WeekSchedule,
   Note, NoteColor, NoteQuery,
 } from "../types";
 
@@ -93,6 +93,10 @@ export const api = {
     call<WeekSchedule[]>("apply_template_to_weeks", { weekOf, weeks, templateId }),
   resetWeek: (weekOf: string) => call<WeekSchedule>("reset_week", { weekOf }),
   saveWeekAsTemplate: (weekOf: string, name: string) => call<ScheduleTemplate>("save_week_as_template", { weekOf, name }),
+  /** One-off event on a date; shows on top of whatever that week uses. */
+  addEvent: (date: string, start: string, end: string, label: string, color: EventColor) =>
+    call<ScheduleBlock>("add_event", { date, start, end, label, color }),
+  deleteEvent: (id: number) => call<void>("delete_event", { id }),
   commitmentsBetween: (from: string, to: string) => call<ScheduleBlock[]>("commitments_between", { from, to }),
 
   // ---- sticky notes (free-form; each open note is a window labelled `note-<id>`).
@@ -105,7 +109,14 @@ export const api = {
   saveNoteContent: (id: number, html: string) => call<Note>("save_note_content", { id, html }),
   setNoteColor: (id: number, color: NoteColor) => call<Note>("set_note_color", { id, color }),
   setNoteAlwaysOnTop: (id: number, onTop: boolean) => call<Note>("set_note_always_on_top", { id, onTop }),
+  /** Expands or collapses the note's task section (remembered per note). */
+  setNoteTasksOpen: (id: number, open: boolean) => call<Note>("set_note_tasks_open", { id, open }),
+  /** Opens the note's window; the main sticky's own note shows the sticky instead. */
   openNote: (id: number) => call<void>("open_note", { id }),
+  /** The note holding the main sticky's free text (null until something is written there). */
+  getWidgetNote: () => call<Note | null>("get_widget_note"),
+  /** Autosave of the main sticky's text; creates its note on the first save. */
+  saveWidgetNote: (html: string) => call<Note>("save_widget_note", { html }),
   /** Hides the note window (open=false). Content is kept. */
   closeNote: (id: number) => call<void>("close_note", { id }),
   showAllNotes: () => call<void>("show_all_notes"),

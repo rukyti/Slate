@@ -24,8 +24,8 @@ use crate::time::{fmt_date, fmt_utc, parse_hhmm, DayContext};
 pub(crate) use conflicts::conflicts_for;
 use plan::*;
 pub(crate) use plan::{
-    insert_template_blocks, iso_monday, load_template_blocks as template_blocks, name_taken,
-    validate_blocks, validate_name, write_week, Planner,
+    insert_event, insert_template_blocks, iso_monday, load_template_blocks as template_blocks,
+    name_taken, validate_block, validate_blocks, validate_name, write_week, Planner,
 };
 
 /// Most `later` entries in a week agenda.
@@ -208,9 +208,11 @@ impl Store {
         name: String,
     ) -> CoreResult<ScheduleTemplate> {
         let week = self.week_schedule(week_of)?;
+        // One-off events belong to their date, not to a typical week.
         let blocks = week
             .blocks
             .into_iter()
+            .filter(|b| b.event_id.is_none())
             .map(|b| BlockInput {
                 weekday: b.weekday,
                 start: b.start,
@@ -220,6 +222,50 @@ impl Store {
             })
             .collect();
         self.save_template(None, name, blocks, false)
+    }
+
+    /// Add a one-off event on `date` (end <= start = past midnight). It shows on top of
+    /// whatever that week uses and survives week edits, resets and applied templates.
+    pub fn add_event(
+        &mut self,
+        date: NaiveDate,
+        start: String,
+        end: String,
+        label: String,
+        color: EventColor,
+    ) -> CoreResult<ScheduleBlock> {
+        let b = validate_block(BlockInput {
+            weekday: weekday_of(date),
+            start,
+            end,
+            label,
+            color,
+        })?;
+        let tx = self.conn.transaction()?;
+        let id = insert_event(&tx, date, &b)?;
+        tx.commit()?;
+        self.mark_data_changed()?;
+        let raw = RawBlock {
+            id: None,
+            event_id: Some(id),
+            date,
+            start: b.start,
+            end: b.end,
+            label: b.label,
+            color: b.color,
+        };
+        Ok(raw.resolve(&self.ctx()))
+    }
+
+    pub fn delete_event(&mut self, id: Id) -> CoreResult<()> {
+        let n = self
+            .conn
+            .execute("DELETE FROM schedule_events WHERE id = ?1", [id])?;
+        if n == 0 {
+            return Err(CoreError::not_found("event"));
+        }
+        self.mark_data_changed()?;
+        Ok(())
     }
 
     /// Concrete commitments starting on dates in [from, to] (max 400 days).

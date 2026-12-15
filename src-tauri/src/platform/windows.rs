@@ -1,32 +1,39 @@
 //! Windows desktop integration. UNTESTED ON REAL WINDOWS in the build environment: this
-//! code is type-checked with `cargo check --target x86_64-pc-windows-gnu` only.
+//! code is type-checked with `cargo clippy --target x86_64-pc-windows-gnu` only.
 //!
 //! Approach (no Explorer injection, no reparenting into WorkerW, no change to any user
-//! setting; everything is undone when the mode changes or the widget closes):
+//! setting; everything is undone when the mode changes or the window closes):
 //!
 //! * Bottom of the z-order: tao's `always_on_bottom` places the window at `HWND_BOTTOM` and
-//!   rewrites `hwndInsertAfter` to `HWND_BOTTOM` in every `WM_WINDOWPOSCHANGING`, so clicking
-//!   or dragging the widget never raises it above other applications.
-//! * `WS_EX_TOOLWINDOW` (and no `WS_EX_APPWINDOW`): not in Alt+Tab or the taskbar. tao
-//!   rewrites the extended style whenever its window flags change, so the style is
-//!   re-applied after each change (`reapply_styles`).
-//! * Desktop mode adds an out-of-context `SetWinEventHook` (no DLL, runs on our main thread's
-//!   message loop) for `EVENT_SYSTEM_FOREGROUND` and, for our own process only,
-//!   `EVENT_SYSTEM_MINIMIZESTART`:
+//!   rewrites `hwndInsertAfter` to `HWND_BOTTOM` in every `WM_WINDOWPOSCHANGING`, so dragging
+//!   the widget or another app's activity never raises it.
+//! * Bottom and Desktop mode add an out-of-context `SetWinEventHook` (no DLL, runs on our main
+//!   thread's message loop) for `EVENT_SYSTEM_FOREGROUND`:
+//!     - when one of our windows becomes foreground (click, Alt+Tab, taskbar), the widget and
+//!       every bottom-pinned note are lifted: keep-below is cleared (otherwise tao would push
+//!       the activated window straight back down) and they move to `HWND_TOP` without being
+//!       activated;
+//!     - when another application becomes foreground, they go back to `HWND_BOTTOM`; Slate's
+//!       own unregistered windows (dashboard, quick add, dialogs) leave the layers alone.
+//! * Desktop mode also handles Show desktop, plus `EVENT_SYSTEM_MINIMIZESTART` for our own
+//!   process:
 //!     - when the desktop (`Progman`/`WorkerW`) becomes the foreground window and no other
 //!       visible, non-minimised application window overlaps the widget (i.e. Show desktop /
 //!       Win+D, or the user clicked an empty desktop), the widget is temporarily made topmost
 //!       with `SWP_NOACTIVATE` so it is visible over the shown desktop;
-//!     - as soon as any other window becomes foreground, it returns to `HWND_BOTTOM`;
+//!     - as soon as another application becomes foreground, it returns to `HWND_BOTTOM`;
 //!     - if the system minimises the widget, it is restored with `SW_SHOWNOACTIVATE`.
 //!
 //!   Being topmost while nothing else overlaps it never obstructs anything.
 //!
+//! The widget keeps its taskbar button; notes have none (tao's `skip_taskbar` removes the
+//! button through `ITaskbarList`, without `WS_EX_TOOLWINDOW`), and both appear in Alt+Tab.
+//!
 //! Sticky-note windows (`note-<id>`) get exactly the same treatment as the widget unless the
-//! note is "always on top" (then: topmost, no hooks, normal extended style). Every layered
-//! window is kept in one registry; the hooks are installed while at least one registered
-//! window is in Desktop mode, and each window is raised/lowered on its own (a note is raised
-//! over the shown desktop only if nothing else overlaps that note).
+//! note is "always on top" (then: topmost, no hooks). Every layered window is kept in one
+//! registry; each hook is installed while at least one registered window needs it, and each
+//! window is raised over the shown desktop on its own (a note only if nothing else overlaps
+//! that note).
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
@@ -37,24 +44,32 @@ use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, IsIconic, IsWindow, IsWindowVisible, SetWindowPos,
-    ShowWindowAsync, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZESTART, GWL_EXSTYLE,
-    OBJID_WINDOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT,
+    EnumWindows, GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    SetWindowPos, ShowWindowAsync, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZESTART,
+    GWL_EXSTYLE, HWND_TOP, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
+    WINEVENT_OUTOFCONTEXT, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 /// One layered window (the widget or a sticky note).
+#[derive(Clone)]
 struct Entry {
     label: String,
     window: WebviewWindow,
     hwnd: isize,
-    /// Keep `WS_EX_TOOLWINDOW` (Bottom/Desktop mode).
-    toolwindow: bool,
+    /// Kept at the bottom of the z-order (Bottom/Desktop mode).
+    bottom: bool,
     /// Desktop mode: raised over the shown desktop by the foreground hook.
     desktop: bool,
-    /// Currently raised (temporarily topmost) by the hook.
+    /// Currently raised (temporarily topmost) over the shown desktop.
     raised: bool,
+    /// Currently lifted to the top because Slate was switched to.
+    lifted: bool,
+}
+
+impl Entry {
+    fn hwnd(&self) -> HWND {
+        self.hwnd as HWND
+    }
 }
 
 /// Registry of layered windows. Only touched on the main thread (layer changes are
@@ -74,13 +89,9 @@ pub fn allow_user_minimize(window: &WebviewWindow) {
 }
 
 #[cfg(target_pointer_width = "64")]
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW as get_long, SetWindowLongPtrW as set_long,
-};
+use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW as get_long;
 #[cfg(target_pointer_width = "32")]
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongW as get_long, SetWindowLongW as set_long,
-};
+use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowLongW as get_long;
 
 fn entries() -> MutexGuard<'static, Vec<Entry>> {
     match ENTRIES.lock() {
@@ -89,29 +100,11 @@ fn entries() -> MutexGuard<'static, Vec<Entry>> {
     }
 }
 
-fn set_raised(label: &str, raised: bool) {
+fn set_state(label: &str, raised: bool, lifted: bool) {
     if let Some(e) = entries().iter_mut().find(|e| e.label == label) {
         e.raised = raised;
+        e.lifted = lifted;
     }
-}
-
-/// Snapshot used outside the lock: (label, window, hwnd, toolwindow, desktop, raised).
-type Snapshot = (String, WebviewWindow, HWND, bool, bool, bool);
-
-fn snapshot() -> Vec<Snapshot> {
-    entries()
-        .iter()
-        .map(|e| {
-            (
-                e.label.clone(),
-                e.window.clone(),
-                e.hwnd as HWND,
-                e.toolwindow,
-                e.desktop,
-                e.raised,
-            )
-        })
-        .collect()
 }
 
 pub fn apply_widget_layer(app: &AppHandle, window: &WebviewWindow, mode: DesktopMode) {
@@ -140,14 +133,11 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
             return;
         }
     };
-    let (toolwindow, desktop) = match mode {
+    let (bottom, desktop) = match mode {
         None | Some(DesktopMode::Normal) => (false, false),
         Some(DesktopMode::Bottom) => (true, false),
         Some(DesktopMode::Desktop) => (true, true),
     };
-    // The task widget is Slate's main window in sticky mode: it keeps a taskbar button
-    // (no WS_EX_TOOLWINDOW) so the app is always reachable from the taskbar.
-    let toolwindow = toolwindow && w.label() != "widget";
     {
         let mut g = entries();
         g.retain(|e| e.label != w.label());
@@ -155,35 +145,20 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
             label: w.label().to_string(),
             window: w.clone(),
             hwnd,
-            toolwindow,
+            bottom,
             desktop,
             raised: false,
+            lifted: false,
         });
     }
-    match mode {
-        None => {
-            let _ = w.set_always_on_bottom(false);
-            let _ = w.set_always_on_top(true);
-        }
-        Some(m) => {
-            let _ = w.set_always_on_top(false);
-            let _ = w.set_always_on_bottom(m != DesktopMode::Normal);
-        }
+    if mode.is_none() {
+        let _ = w.set_always_on_bottom(false);
+        let _ = w.set_always_on_top(true);
+    } else {
+        let _ = w.set_always_on_top(false);
+        let _ = w.set_always_on_bottom(bottom);
     }
     sync_hooks();
-    apply_toolwindow(hwnd as HWND, toolwindow);
-}
-
-pub fn reapply_styles(app: &AppHandle) {
-    // Queued behind any pending flag change dispatched to the main thread.
-    let r = app.run_on_main_thread(|| {
-        for (_, _, hwnd, toolwindow, _, _) in snapshot() {
-            apply_toolwindow(hwnd, toolwindow);
-        }
-    });
-    if let Err(e) = r {
-        log::warn!("could not dispatch style refresh: {e}");
-    }
 }
 
 /// A layered window was destroyed (called on the main thread from the window event).
@@ -196,97 +171,82 @@ pub fn widget_destroyed() {
     window_destroyed("widget");
 }
 
-fn apply_toolwindow(hwnd: HWND, toolwindow: bool) {
-    if hwnd.is_null() {
-        return;
-    }
-    // SAFETY: plain Win32 calls on a window handle we own; IsWindow guards stale handles.
-    unsafe {
-        if IsWindow(hwnd) == 0 {
-            return;
-        }
-        let ex = get_long(hwnd, GWL_EXSTYLE) as u32;
-        let wanted = if toolwindow {
-            (ex | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW
-        } else {
-            ex & !WS_EX_TOOLWINDOW
-        };
-        if wanted != ex {
-            set_long(hwnd, GWL_EXSTYLE, wanted as _);
-            SetWindowPos(
-                hwnd,
-                std::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
-        }
-    }
-}
-
-/// Hooks are needed while any registered window is in Desktop mode.
+/// The foreground hook is needed while any window is bottom-pinned, the minimise guard only
+/// in Desktop mode.
 fn sync_hooks() {
-    if entries().iter().any(|e| e.desktop) {
-        install_hooks();
-    } else {
-        uninstall_hooks();
+    let (bottom, desktop) = {
+        let g = entries();
+        (g.iter().any(|e| e.bottom), g.iter().any(|e| e.desktop))
+    };
+    set_hook(&FG_HOOK, bottom, EVENT_SYSTEM_FOREGROUND, 0);
+    // SAFETY: trivial query of our own process id.
+    let pid = unsafe { GetCurrentProcessId() };
+    set_hook(&MIN_HOOK, desktop, EVENT_SYSTEM_MINIMIZESTART, pid);
+}
+
+fn set_hook(slot: &AtomicIsize, wanted: bool, event: u32, pid: u32) {
+    let current = slot.load(Ordering::SeqCst);
+    if wanted && current == 0 {
+        // SAFETY: out-of-context hooks need no DLL; the callback is a 'static extern fn and
+        // the hook is removed below. Must run on a thread with a message loop (main).
+        let h = unsafe {
+            SetWinEventHook(
+                event,
+                event,
+                std::ptr::null_mut(),
+                Some(win_event),
+                pid,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            )
+        };
+        if h.is_null() {
+            log::warn!("SetWinEventHook({event:#x}) failed");
+        }
+        slot.store(h as isize, Ordering::SeqCst);
+    } else if !wanted && current != 0 {
+        slot.store(0, Ordering::SeqCst);
+        // SAFETY: handle returned by SetWinEventHook and not yet unhooked (slot cleared).
+        unsafe { UnhookWinEvent(current as HWINEVENTHOOK) };
     }
 }
 
-fn install_hooks() {
-    // SAFETY: out-of-context hooks need no DLL; the callback is a 'static extern fn and the
-    // hooks are removed in `uninstall_hooks`. Must run on a thread with a message loop (main).
+/// Lift a bottom-pinned window above other apps without activating it. Clearing tao's
+/// keep-below flag first stops it from rewriting the move back to `HWND_BOTTOM`.
+fn lift(e: &Entry) {
+    if e.raised {
+        let _ = e.window.set_always_on_top(false);
+    }
+    let _ = e.window.set_always_on_bottom(false);
+    // SAFETY: plain z-order change on a window we own.
     unsafe {
-        if FG_HOOK.load(Ordering::SeqCst) == 0 {
-            let h = SetWinEventHook(
-                EVENT_SYSTEM_FOREGROUND,
-                EVENT_SYSTEM_FOREGROUND,
-                std::ptr::null_mut(),
-                Some(win_event),
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            );
-            if h.is_null() {
-                log::warn!("SetWinEventHook(foreground) failed; Show desktop will hide the widget");
-            }
-            FG_HOOK.store(h as isize, Ordering::SeqCst);
-        }
-        if MIN_HOOK.load(Ordering::SeqCst) == 0 {
-            let h = SetWinEventHook(
-                EVENT_SYSTEM_MINIMIZESTART,
-                EVENT_SYSTEM_MINIMIZESTART,
-                std::ptr::null_mut(),
-                Some(win_event),
-                GetCurrentProcessId(),
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            );
-            if h.is_null() {
-                log::warn!("SetWinEventHook(minimize) failed");
-            }
-            MIN_HOOK.store(h as isize, Ordering::SeqCst);
-        }
+        SetWindowPos(
+            e.hwnd(),
+            HWND_TOP,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+        );
     }
+    set_state(&e.label, false, true);
 }
 
-fn uninstall_hooks() {
-    for hook in [&FG_HOOK, &MIN_HOOK] {
-        let h = hook.swap(0, Ordering::SeqCst);
-        if h != 0 {
-            // SAFETY: handle returned by SetWinEventHook and not yet unhooked (swapped to 0).
-            unsafe { UnhookWinEvent(h as HWINEVENTHOOK) };
-        }
+fn sink(e: &Entry) {
+    if e.raised {
+        let _ = e.window.set_always_on_top(false);
     }
-    // Anything still raised goes back to the bottom (its entry changed mode meanwhile).
-    for (label, w, hwnd, toolwindow, desktop, raised) in snapshot() {
-        if raised && !desktop {
-            let _ = w.set_always_on_top(false);
-            apply_toolwindow(hwnd, toolwindow);
-            set_raised(&label, false);
-        }
+    let _ = e.window.set_always_on_bottom(true);
+    set_state(&e.label, false, false);
+}
+
+fn is_own_process(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out pointer for the duration of the call.
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        pid == GetCurrentProcessId()
     }
 }
 
@@ -388,41 +348,42 @@ unsafe extern "system" fn win_event(
     if id_object != OBJID_WINDOW || hwnd.is_null() {
         return;
     }
-    let all = snapshot();
+    let all = entries().clone();
     if all.is_empty() {
         return;
     }
-    let ours: Vec<HWND> = all.iter().map(|e| e.2).collect();
     match event {
         EVENT_SYSTEM_FOREGROUND => {
-            if ours.contains(&hwnd) {
-                return; // user interacting with the widget or a note: keep the current layers
-            }
-            if is_desktop_class(&class_name(hwnd)) {
-                for (label, w, h, toolwindow, desktop, raised) in &all {
-                    if !*desktop || *raised || is_covered(*h, ours.clone()) {
+            if let Some(active) = all.iter().find(|e| e.hwnd() == hwnd) {
+                if !active.bottom {
+                    return;
+                }
+                // Slate was switched to: bring the whole group up, the activated window last
+                // so it ends up on top.
+                for e in all.iter().filter(|e| e.bottom && e.hwnd != active.hwnd) {
+                    lift(e);
+                }
+                lift(active);
+            } else if is_desktop_class(&class_name(hwnd)) {
+                let ours: Vec<HWND> = all.iter().map(Entry::hwnd).collect();
+                for e in &all {
+                    if !e.desktop || e.raised || is_covered(e.hwnd(), ours.clone()) {
                         continue;
                     }
-                    if IsIconic(*h) != 0 {
-                        ShowWindowAsync(*h, SW_SHOWNOACTIVATE);
+                    if IsIconic(e.hwnd()) != 0 {
+                        ShowWindowAsync(e.hwnd(), SW_SHOWNOACTIVATE);
                     }
-                    let _ = w.set_always_on_bottom(false);
-                    let _ = w.set_always_on_top(true);
-                    apply_toolwindow(*h, *toolwindow);
-                    set_raised(label, true);
+                    let _ = e.window.set_always_on_bottom(false);
+                    let _ = e.window.set_always_on_top(true);
+                    set_state(&e.label, true, false);
                 }
-            } else {
-                for (label, w, h, toolwindow, _, raised) in &all {
-                    if *raised {
-                        let _ = w.set_always_on_top(false);
-                        let _ = w.set_always_on_bottom(true);
-                        apply_toolwindow(*h, *toolwindow);
-                        set_raised(label, false);
-                    }
+            } else if !is_own_process(hwnd) {
+                for e in all.iter().filter(|e| e.raised || e.lifted) {
+                    sink(e);
                 }
             }
         }
-        EVENT_SYSTEM_MINIMIZESTART if all.iter().any(|e| e.2 == hwnd && e.4) => {
+        EVENT_SYSTEM_MINIMIZESTART if all.iter().any(|e| e.hwnd() == hwnd && e.desktop) => {
             // A minimise the user asked for (title-bar key / taskbar) is kept.
             if USER_MINIMIZE.swap(0, Ordering::SeqCst) == hwnd as isize {
                 return;

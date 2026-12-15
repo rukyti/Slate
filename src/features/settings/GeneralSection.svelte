@@ -1,6 +1,6 @@
 <!--
   Settings, main groups in two columns. Top: Startup, System tray, Keyboard shortcuts |
-  Appearance, Widget (as in the design). Below: Tasks, Notifications | Widget details,
+  Appearance, Sticky notes, Widget. Below: Tasks, Notifications | Widget details,
   Date & time.
 -->
 <script lang="ts">
@@ -13,6 +13,7 @@
   import ShortcutsSection from "./ShortcutsSection.svelte";
   import TasksSection from "./TasksSection.svelte";
   import AppearanceSection from "./AppearanceSection.svelte";
+  import StickyNotesSection from "./StickyNotesSection.svelte";
   import WidgetSection from "./WidgetSection.svelte";
   import WidgetMoreSection from "./WidgetMoreSection.svelte";
   import NotificationsSection from "./NotificationsSection.svelte";
@@ -71,6 +72,9 @@
   <div class="settings-col">
     <SettingGroup legend="Appearance">
       <AppearanceSection {s} {saver} />
+    </SettingGroup>
+    <SettingGroup legend="Sticky notes" id="set-sticky">
+      <StickyNotesSection {s} {saver} />
     </SettingGroup>
     <SettingGroup legend="Widget">
       <WidgetSection {s} {saver} />

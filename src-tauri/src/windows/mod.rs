@@ -1,10 +1,12 @@
 //! Window management. All windows are created from Rust and load the same frontend bundle;
 //! the label selects the app (`widget`, `master`, `quickadd`).
 //!
-//! * widget: undecorated, transparent, no taskbar entry, created hidden-from-focus
-//!   (`focused(false)`), placed at its saved position or the top-right of the primary
-//!   monitor's work area. Hiding destroys it (releases the WebView); showing recreates it.
-//! * master: created on demand, destroyed on close (closing it leaves widget + tray).
+//! * widget: undecorated, transparent, with a taskbar button; placed at its saved position
+//!   or the top-right of the primary monitor's work area. It takes focus only when the user
+//!   asked for it (tray, switching back from the dashboard, a shortcut), never at autostart.
+//!   Hiding destroys it (releases the WebView); showing recreates it.
+//! * master: created on demand (80% of the work area the first time), destroyed on close
+//!   (closing it leaves widget + tray).
 //! * quickadd: small always-on-top focused input, centred on the monitor under the cursor,
 //!   destroyed after save/cancel/blur.
 //! * note-<id>: one undecorated window per open sticky note (see `notes`).
@@ -23,8 +25,8 @@ use crate::events::{self, FOCUS_ADD_EVENT, NAVIGATE_EVENT, SCOPE_SETTINGS};
 use crate::platform;
 use crate::state::{lock, payload, AppState, CmdResult};
 use position::{
-    apply_rect, centered_rect, current_monitors, cursor_monitor, default_widget_rect, monitor_at,
-    primary_monitor, validate_saved,
+    apply_rect, centered_rect, current_monitors, cursor_monitor, default_widget_rect, fitted_rect,
+    monitor_at, primary_monitor, validate_saved,
 };
 
 pub const WIDGET: &str = "widget";
@@ -33,8 +35,10 @@ pub const QUICKADD: &str = "quickadd";
 
 pub const WIDGET_DEFAULT: (f64, f64) = (340.0, 480.0);
 pub const WIDGET_MIN: (f64, f64) = (260.0, 200.0);
-pub const MASTER_DEFAULT: (f64, f64) = (1000.0, 700.0);
 pub const MASTER_MIN: (f64, f64) = (720.0, 480.0);
+/// First opening: this share of the work area, up to `MASTER_MAX`.
+pub const MASTER_FRACTION: f64 = 0.8;
+pub const MASTER_MAX: (f64, f64) = (1440.0, 960.0);
 pub const QUICKADD_WIDTH: f64 = 460.0;
 pub const QUICKADD_HEIGHT: f64 = 64.0;
 pub const QUICKADD_MIN_HEIGHT: f64 = 40.0;
@@ -64,8 +68,8 @@ pub fn widget_visible(app: &AppHandle) -> bool {
 
 // ------------------------------------------------------------------ widget
 
-/// Create the widget if it does not exist. Never takes focus.
-pub fn ensure_widget(app: &AppHandle) -> CmdResult<WebviewWindow> {
+/// Create the widget if it does not exist. `focus` brings a new widget to the front.
+pub fn ensure_widget(app: &AppHandle, focus: bool) -> CmdResult<WebviewWindow> {
     if let Some(w) = app.get_webview_window(WIDGET) {
         return Ok(w);
     }
@@ -103,7 +107,7 @@ pub fn ensure_widget(app: &AppHandle) -> CmdResult<WebviewWindow> {
         .always_on_bottom(below)
         .min_inner_size(WIDGET_MIN.0, WIDGET_MIN.1)
         .inner_size(WIDGET_DEFAULT.0, WIDGET_DEFAULT.1)
-        .focused(false)
+        .focused(focus)
         .visible(true);
     if let Some(r) = rect {
         let scale = monitor_at(&monitors, r.x as f64, r.y as f64)
@@ -121,6 +125,9 @@ pub fn ensure_widget(app: &AppHandle) -> CmdResult<WebviewWindow> {
     }
     let outcome = platform::apply_widget_layer(app, &w, mode, &state.session);
     *lock(&state.layer) = outcome;
+    if focus {
+        focus_window(&w);
+    }
     log::info!("widget created ({})", outcome.as_str());
     Ok(w)
 }
@@ -156,18 +163,21 @@ pub fn hide_guard(app: &AppHandle) -> CmdResult<()> {
     Ok(())
 }
 
-pub fn show_widget(app: &AppHandle, persist: bool) -> CmdResult<()> {
-    let existing = app.get_webview_window(WIDGET);
-    match existing {
+/// Show (or recreate) the widget. `focus` is for user actions (tray, switching back from the
+/// dashboard, a shortcut): on Windows the foreground hook then lifts it above other apps.
+pub fn show_widget(app: &AppHandle, persist: bool, focus: bool) -> CmdResult<()> {
+    match app.get_webview_window(WIDGET) {
         Some(w) => {
             if w.is_minimized().unwrap_or(false) {
                 let _ = w.unminimize();
             }
             w.show().map_err(tauri_err)?;
-            platform::after_widget_style_change(app);
+            if focus {
+                focus_window(&w);
+            }
         }
         None => {
-            ensure_widget(app)?;
+            ensure_widget(app, focus)?;
         }
     }
     if persist {
@@ -195,7 +205,13 @@ pub fn toggle_widget(app: &AppHandle) -> CmdResult<()> {
     if widget_visible(app) {
         hide_widget(app, true)
     } else {
-        show_widget(app, true)
+        show_widget(app, true, true)
+    }
+}
+
+fn focus_window(w: &WebviewWindow) {
+    if let Err(e) = w.set_focus() {
+        log::debug!("{} focus failed: {e}", w.label());
     }
 }
 
@@ -218,7 +234,6 @@ pub fn set_widget_locked(app: &AppHandle, locked: bool) {
         if let Err(e) = w.set_resizable(!locked) {
             log::warn!("set_resizable failed: {e}");
         }
-        platform::after_widget_style_change(app);
     }
 }
 
@@ -257,8 +272,10 @@ pub fn open_master(app: &AppHandle, view: Option<&str>) -> CmdResult<()> {
     let monitors = current_monitors(app);
     let saved = state.read(|s| s.window_position(MASTER)).ok().flatten();
     let rect = saved
-        .and_then(|p| validate_saved(&p, &monitors, MASTER_MIN, MASTER_DEFAULT, true))
-        .or_else(|| cursor_monitor(app).map(|m| centered_rect(&m, MASTER_DEFAULT)));
+        .and_then(|p| validate_saved(&p, &monitors, MASTER_MIN, MASTER_MAX, true))
+        .or_else(|| {
+            cursor_monitor(app).map(|m| fitted_rect(&m, MASTER_FRACTION, MASTER_MIN, MASTER_MAX))
+        });
     let url = match &view {
         Some(v) => format!("index.html#{v}"),
         None => "index.html".to_string(),
@@ -268,7 +285,7 @@ pub fn open_master(app: &AppHandle, view: Option<&str>) -> CmdResult<()> {
         // The Retro dashboard draws its own title bar (drag region + min/max/close keys).
         .decorations(false)
         .min_inner_size(MASTER_MIN.0, MASTER_MIN.1)
-        .inner_size(MASTER_DEFAULT.0, MASTER_DEFAULT.1)
+        .inner_size(MASTER_MIN.0, MASTER_MIN.1)
         .focused(true)
         .visible(true);
     if let Some(r) = rect {
@@ -285,9 +302,7 @@ pub fn open_master(app: &AppHandle, view: Option<&str>) -> CmdResult<()> {
     if let Some(r) = rect {
         apply_rect(&w, r);
     }
-    if let Err(e) = w.set_focus() {
-        log::debug!("master focus failed: {e}");
-    }
+    focus_window(&w);
     log::info!("master window opened");
     Ok(())
 }
@@ -345,7 +360,7 @@ pub fn open_quick_add(app: &AppHandle) -> CmdResult<()> {
             log::warn!(
                 "quick add window could not be created ({e}); using the widget's inline input"
             );
-            show_widget(app, false)?;
+            show_widget(app, false, false)?;
             if let Some(w) = app.get_webview_window(WIDGET) {
                 let _ = w.emit_to(WIDGET, FOCUS_ADD_EVENT, ());
                 let _ = w.set_focus();
@@ -363,6 +378,18 @@ pub fn close_quick_add(app: &AppHandle) -> CmdResult<()> {
 }
 
 // ------------------------------------------------------------------ events
+
+/// Leaving the dashboard returns to the sticky view (unless the user explicitly hid the
+/// widget and a tray keeps Slate reachable). Never leaves Slate without a window.
+fn restore_sticky(app: &AppHandle, focus: bool) {
+    let state = app.state::<AppState>();
+    let wanted = !state.tray_available() || state.settings().widget.visible;
+    if wanted && !widget_visible(app) {
+        if let Err(e) = show_widget(app, true, focus) {
+            log::warn!("could not re-show widget: {}", e.code);
+        }
+    }
+}
 
 /// Run work off the event-loop callback (avoids re-entrancy while a window event is being
 /// dispatched and keeps the main thread responsive).
@@ -407,8 +434,11 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             let minimised = window.is_minimized().unwrap_or(false);
             if minimised {
                 if state.settings().general.minimise_to_tray && state.tray_available() {
-                    // Release the WebView instead of keeping a minimised window around.
+                    // Release the WebView instead of keeping a minimised window around. The
+                    // widget comes back first, without focus, so Alt+Tab and the taskbar still
+                    // reach Slate.
                     defer(app, |app| {
+                        restore_sticky(app, false);
                         if let Some(w) = app.get_webview_window(MASTER) {
                             let _ = w.destroy();
                         }
@@ -429,17 +459,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         }
         (MASTER, WindowEvent::Destroyed) => {
             log::info!("master window closed");
-            // Closing the dashboard returns to the sticky view (unless the user explicitly hid
-            // the widget and a tray keeps Slate reachable). Never leave Slate without a window.
-            if !state.tray_available() || state.settings().widget.visible {
-                defer(app, |app| {
-                    if !widget_visible(app) {
-                        if let Err(e) = show_widget(app, true) {
-                            log::warn!("could not re-show widget: {}", e.code);
-                        }
-                    }
-                });
-            }
+            defer(app, |app| restore_sticky(app, true));
         }
         (QUICKADD, WindowEvent::Focused(true)) => QUICKADD_HAD_FOCUS.store(true, Ordering::SeqCst),
         (QUICKADD, WindowEvent::Focused(false)) if QUICKADD_HAD_FOCUS.load(Ordering::SeqCst) => {

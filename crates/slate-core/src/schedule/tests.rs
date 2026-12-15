@@ -804,7 +804,7 @@ fn migration_v1_to_v2_keeps_existing_data() {
         // Turn the file back into a v1 database.
         s.conn()
             .execute_batch(
-                "DROP TABLE notes; DROP TABLE week_blocks; DROP TABLE schedule_weeks; DROP TABLE template_blocks;
+                "DROP TABLE schedule_events; DROP TABLE notes; DROP TABLE week_blocks; DROP TABLE schedule_weeks; DROP TABLE template_blocks;
                  DROP TABLE schedule_templates; DELETE FROM schema_migrations WHERE version >= 2;
                  PRAGMA user_version = 1;",
             )
@@ -860,4 +860,131 @@ fn block_ending_at_midnight_does_not_touch_next_day() {
     s.set_week_blocks(day(2026, 12, 14), vec![b(0, "18:00", "00:00", "Evening")])
         .unwrap();
     assert!(s.commitments_on(day(2026, 12, 15)).unwrap().is_empty());
+}
+
+// ---------------------------------------------------------------- one-off events
+
+fn exam(s: &mut Store, date: NaiveDate, start: &str, end: &str) -> ScheduleBlock {
+    s.add_event(
+        date,
+        start.into(),
+        end.into(),
+        " Exam ".into(),
+        EventColor::Blue,
+    )
+    .unwrap()
+}
+
+#[test]
+fn one_off_event_lays_over_the_week_and_survives_week_changes() {
+    let (mut s, _) = setup(at(2026, 12, 12, 10, 0));
+    let t = s
+        .save_template(None, "Work".into(), work_weekends(), true)
+        .unwrap();
+    // Wednesday 16 Dec 2026.
+    let e = exam(&mut s, day(2026, 12, 16), "09:30", "12:00");
+    assert_eq!((e.id, e.weekday, e.label.as_str()), (None, 2, "Exam"));
+    assert!(e.event_id.is_some());
+    assert_eq!(e.start_utc, at(2026, 12, 16, 9, 30));
+
+    let w = s.week_schedule(day(2026, 12, 14)).unwrap();
+    assert_eq!(
+        w.source,
+        WeekSource::Default,
+        "an event does not customise the week"
+    );
+    assert_eq!(w.blocks.len(), 4);
+    assert_eq!(w.blocks[0].event_id, e.event_id);
+    assert_eq!(w.blocks[0].color, EventColor::Blue);
+    assert!(s.week_schedule(day(2026, 12, 21)).unwrap().blocks.len() == 3);
+
+    // Editing, applying a template and resetting the week all keep it.
+    let c = s
+        .set_week_blocks(day(2026, 12, 14), vec![b(0, "09:00", "10:00", "Uni")])
+        .unwrap();
+    assert_eq!((c.source, c.blocks.len()), (WeekSource::Custom, 2));
+    s.apply_template_to_week(day(2026, 12, 14), t.id).unwrap();
+    let r = s.reset_week(day(2026, 12, 14)).unwrap();
+    assert_eq!((r.source, r.blocks.len()), (WeekSource::Default, 4));
+    assert!(r.blocks.iter().any(|b| b.event_id == e.event_id));
+
+    // "Save as template" leaves it out.
+    let saved = s
+        .save_week_as_template(day(2026, 12, 14), "Copy".into())
+        .unwrap();
+    assert_eq!(saved.blocks.len(), 3);
+    assert!(saved.blocks.iter().all(|b| b.label == "Work"));
+
+    // Calendar range and day detail see it.
+    let range = s
+        .commitments_between(day(2026, 12, 16), day(2026, 12, 16))
+        .unwrap();
+    assert_eq!(range.len(), 1);
+    assert_eq!(
+        s.day_detail(day(2026, 12, 16)).unwrap().commitments.len(),
+        1
+    );
+
+    s.delete_event(e.event_id.unwrap()).unwrap();
+    assert_eq!(s.week_schedule(day(2026, 12, 14)).unwrap().blocks.len(), 3);
+    assert_eq!(
+        s.delete_event(e.event_id.unwrap()).unwrap_err().code(),
+        "not_found"
+    );
+}
+
+#[test]
+fn one_off_event_validation() {
+    let (mut s, _) = setup(at(2026, 12, 12, 10, 0));
+    let d = day(2026, 12, 16);
+    let bad = |s: &mut Store, start: &str, end: &str, label: &str| {
+        s.add_event(d, start.into(), end.into(), label.into(), EventColor::Slate)
+            .unwrap_err()
+            .code()
+    };
+    assert_eq!(bad(&mut s, "9:00", "10:00", "Exam"), "invalid");
+    assert_eq!(bad(&mut s, "09:00", "09:00", "Exam"), "invalid");
+    assert_eq!(bad(&mut s, "09:00", "10:00", "  "), "invalid");
+    assert_eq!(bad(&mut s, "09:00", "10:00", &"x".repeat(81)), "invalid");
+    assert!(s.commitments_between(d, d).unwrap().is_empty());
+}
+
+#[test]
+fn one_off_event_conflicts_and_overnight_carry_over() {
+    let (mut s, clock) = setup(at(2026, 12, 12, 10, 0));
+    exam(&mut s, day(2026, 12, 16), "09:00", "12:00");
+    let c = s
+        .check_deadline(day(2026, 12, 16), Some("10:00".into()))
+        .unwrap();
+    assert_eq!(kinds(&c), vec![ConflictKind::Overlaps]);
+    assert_eq!(
+        c[0].message,
+        "Due 10:00 Wed falls during Exam (09:00\u{2013}12:00)"
+    );
+    assert_eq!(
+        kinds(&s.check_deadline(day(2026, 12, 16), None).unwrap()),
+        vec![ConflictKind::SameDay]
+    );
+
+    // A Sunday-night event runs into the next ISO week's Monday.
+    exam(&mut s, day(2026, 12, 20), "22:00", "02:00");
+    let mon = s.commitments_on(day(2026, 12, 21)).unwrap();
+    assert_eq!(mon.len(), 1);
+    assert_eq!(
+        (mon[0].date, mon[0].end.as_str()),
+        (day(2026, 12, 20), "02:00")
+    );
+    assert_eq!(
+        kinds(
+            &s.check_deadline(day(2026, 12, 21), Some("01:00".into()))
+                .unwrap()
+        ),
+        vec![ConflictKind::Overlaps]
+    );
+    // An explicitly empty week still shows the event, and so does the widget on the day.
+    s.set_week_blocks(day(2026, 12, 14), vec![]).unwrap();
+    clock.set(at(2026, 12, 16, 8, 0));
+    let v = s.widget_view().unwrap();
+    assert_eq!(v.commitments_today.len(), 1);
+    assert_eq!(v.commitments_today[0].label, "Exam");
 }

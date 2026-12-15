@@ -121,13 +121,17 @@ pub struct EventDoc {
     pub payload: serde_json::Value,
 }
 
-/// Personal schedule: templates (merged by name on import) and customised weeks (imported
-/// only for weeks that are not customised already).
+/// Personal schedule: templates (merged by name on import), customised weeks (imported
+/// only for weeks that are not customised already) and one-off dated events (skipped when an
+/// identical event exists).
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScheduleDoc {
     pub templates: Vec<TemplateDoc>,
     pub weeks: Vec<WeekDoc>,
+    /// Added in Slate's schema v5; absent in older exports.
+    #[serde(default)]
+    pub events: Vec<ScheduleEventDoc>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -171,6 +175,18 @@ pub struct WeekBlockDoc {
     pub end: String,
     pub label: String,
     /// Event colour (absent in older exports = default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScheduleEventDoc {
+    /// Calendar date the event starts on.
+    pub date: String,
+    pub start: String,
+    pub end: String,
+    pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
 }

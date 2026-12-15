@@ -1,35 +1,36 @@
 /*
-  Sticky note windows (label note-<id>), Slate Retro "Simpler pass".
-  A thin title bar in the note's accent colour (--sn-bar / --sn-bar-fg, set per note from
-  features/notes/colors.ts), then a dark charcoal body with crisp white text. Hairlines, square
-  corners, no gradients, no animation. Helvetica/Arimo for text. The body is always dark; the
-  font-size setting (data-font-size on <html>) applies.
+  Sticky note windows (label note-<id>) and the text part of every sticky (NoteText, also in the
+  main sticky), Slate Retro "Simpler pass".
+  The colours are the sticky tokens of widget.css (--w-*, which follow the note style and high
+  contrast settings); the --sn-* names below are aliases for them. The title bar takes the note's
+  colour (--w-bar / --w-bar-fg, set per note by features/widget/theme.ts). Hairlines, square
+  corners, no gradients, no animation. Helvetica/Arimo for text; the font-size setting
+  (data-font-size on <html>) applies.
 */
-:root[data-window^="note-"] {
+:root:is([data-window="widget"], [data-window^="note-"]) {
   --sn-font: "Helvetica Neue", Helvetica, Arimo, Arial, "Liberation Sans", sans-serif;
-  --sn-bg: #2B2B2B;
-  --sn-fg: #F2F2F0;
-  --sn-fg-2: #A9A9A6;
-  --sn-fg-3: #929290;
-  --sn-hair: rgba(255, 255, 255, .12);
-  --sn-hover: rgba(255, 255, 255, .08);
-  --sn-border: #161616;
-  --sn-raised: #363636;
+  --sn-bg: var(--w-surface);
+  --sn-fg: var(--w-ink);
+  --sn-fg-2: var(--w-ink-2);
+  --sn-fg-3: var(--w-ink-3);
+  --sn-hair: var(--w-hair);
+  --sn-hover: var(--w-hover);
+  --sn-border: var(--w-border);
+  --sn-raised: var(--w-raised);
+  --sn-bar: var(--w-bar);
+  --sn-bar-fg: var(--w-bar-fg);
   --sn-size: 13.5px;
+}
+:root[data-window^="note-"] {
   --focus: var(--sn-fg);
-  --toast-bg: #F2F2F0;
-  --toast-fg: #1C1C1C;
-  --toast-accent: #1C1C1C;
   --toast-bottom: 34px;
 }
-:root[data-window^="note-"][data-font-size="small"] { --sn-size: 12px; }
-:root[data-window^="note-"][data-font-size="large"] { --sn-size: 15px; }
+:root:is([data-window="widget"], [data-window^="note-"])[data-font-size="small"] { --sn-size: 12px; }
+:root:is([data-window="widget"], [data-window^="note-"])[data-font-size="large"] { --sn-size: 15px; }
 :root[data-window^="note-"],
 :root[data-window^="note-"] body { background: var(--sn-bg); }
 
 .sn {
-  --sn-bar: #A88DD6;
-  --sn-bar-fg: #1D1729;
   position: relative;
   height: 100%;
   display: flex;
@@ -52,7 +53,7 @@
   align-items: stretch;
   background: var(--sn-bar);
   color: var(--sn-bar-fg);
-  border-bottom: 1px solid rgba(0, 0, 0, .25);
+  border-bottom: 1px solid var(--w-bar-rule, rgba(0, 0, 0, .25));
 }
 .sn-drag { flex: 1; min-width: 0; }
 .sn-key {
@@ -68,6 +69,19 @@
 .sn-key:active, .sn-key[aria-expanded="true"] { background: rgba(0, 0, 0, .22); }
 /* Always on top: a small square marker before the menu key. */
 .sn-pin { flex: none; align-self: center; width: 6px; height: 6px; margin-right: 4px; background: currentColor; opacity: .7; }
+
+/* ---- text: below the task section, fills what is left ---- */
+.sn-text {
+  flex: 1 1 0;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--sn-font);
+  font-size: var(--sn-size, 13.5px);
+  line-height: 1.4;
+  color: var(--sn-fg);
+}
+.tasks.open + .sn-text { border-top: 1px solid var(--sn-hair); }
 
 /* ---- editor ---- */
 .sn-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sn-fg-3) transparent; }
@@ -91,7 +105,7 @@
   color: var(--sn-fg-3);
   pointer-events: none;
 }
-.sn-editor ::selection { background: rgba(255, 255, 255, .28); }
+.sn-editor ::selection { background: color-mix(in srgb, var(--sn-fg) 28%, transparent); }
 .sn-editor :is(div, p) { margin: 0; }
 .sn-editor :is(ul, ol) { margin: 2px 0; padding-left: 18px; }
 .sn-editor li { margin: 1px 0; }
@@ -109,8 +123,16 @@
   background: transparent;
   cursor: default;
 }
-.sn-editor ul.checklist > li[data-checked="true"]::before {
-  background: var(--sn-fg-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%232B2B2B' d='M5 1h1v1H5zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/%3E%3C/svg%3E") center / 9px 9px no-repeat;
+.sn-editor ul.checklist > li[data-checked="true"]::before { background: var(--sn-fg-2); }
+/* The tick is cut out in the body colour, so it reads on dark and tinted bodies alike. */
+.sn-editor ul.checklist > li[data-checked="true"]::after {
+  content: "";
+  position: absolute;
+  left: 2px; top: calc(0.7em - 5px);
+  width: 9px; height: 9px;
+  background: var(--sn-bg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M5 1h1v1H5zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/%3E%3C/svg%3E") center / 9px 9px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M5 1h1v1H5zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/%3E%3C/svg%3E") center / 9px 9px no-repeat;
 }
 .sn-editor ul.checklist > li[data-checked="true"] { color: var(--sn-fg-2); text-decoration: line-through; text-decoration-color: var(--sn-fg-3); }
 
@@ -143,7 +165,6 @@
 
 /* ---- resize grip ---- */
 .sn-grip { position: absolute; right: 1px; bottom: 1px; z-index: 3; display: flex; padding: 2px; color: var(--sn-fg-3); cursor: se-resize; }
-.sn-grip :where(svg) { width: 10px; height: 9px; }
 
 /* ---- error state ---- */
 .sn-state { flex: 1; padding: 12px; color: var(--sn-fg-2); }

@@ -216,6 +216,24 @@ pub fn centered_rect(m: &MonitorArea, size_logical: (f64, f64)) -> Rect {
     }
 }
 
+/// A window sized to `frac` of the work area, clamped to `[min, max]` logical pixels (and
+/// never larger than the work area), centred in it. Used for the dashboard's first opening so
+/// it suits both a small laptop and a large monitor.
+pub fn fitted_rect(m: &MonitorArea, frac: f64, min: (f64, f64), max: (f64, f64)) -> Rect {
+    let fit = |work: u32, lo: f64, hi: f64| {
+        let v = (work as f64 * frac).clamp(lo * m.scale, (hi * m.scale).max(lo * m.scale));
+        (v.round() as u32).clamp(1, work.max(1))
+    };
+    let w = fit(m.work.w, min.0, max.0);
+    let h = fit(m.work.h, min.1, max.1);
+    Rect {
+        x: m.work.x + ((m.work.w - w) / 2) as i32,
+        y: m.work.y + ((m.work.h - h) / 2) as i32,
+        w,
+        h,
+    }
+}
+
 pub fn monitor_at(monitors: &[MonitorArea], x: f64, y: f64) -> Option<&MonitorArea> {
     monitors.iter().find(|m| m.contains_point(x, y))
 }
@@ -589,6 +607,61 @@ mod tests {
                 y: (1032 - 64) / 2,
                 w: 460,
                 h: 64
+            }
+        );
+    }
+
+    #[test]
+    fn fitted_rect_scales_with_the_work_area() {
+        const MIN: (f64, f64) = (720.0, 480.0);
+        const MAX: (f64, f64) = (1440.0, 960.0);
+        // 1080p: 80% of the width hits the cap, the height is 80% of the work area.
+        let m = mon("A", 0, 0, 1920, 1080, 1.0);
+        assert_eq!(
+            fitted_rect(&m, 0.8, MIN, MAX),
+            Rect {
+                x: (1920 - 1440) / 2,
+                y: (1032 - 826) / 2,
+                w: 1440,
+                h: 826
+            }
+        );
+        // Small laptop: 80% on both axes.
+        let r = fitted_rect(&mon("A", 0, 0, 1366, 768, 1.0), 0.8, MIN, MAX);
+        assert_eq!((r.w, r.h), (1093, 576));
+        // Large monitor on the right: capped and centred on that monitor.
+        let r = fitted_rect(&mon("B", 1920, 0, 3840, 2160, 1.0), 0.8, MIN, MAX);
+        assert_eq!(
+            r,
+            Rect {
+                x: 1920 + (3840 - 1440) / 2,
+                y: (2112 - 960) / 2,
+                w: 1440,
+                h: 960
+            }
+        );
+        // HiDPI: limits are logical pixels.
+        let r = fitted_rect(&mon("C", 0, 0, 3840, 2160, 2.0), 0.8, MIN, MAX);
+        assert_eq!((r.w, r.h), (2880, 1690));
+        // Tiny screen: the minimum gives way to the work area.
+        let r = fitted_rect(&mon("D", 0, 0, 800, 600, 1.0), 0.8, MIN, MAX);
+        assert_eq!(
+            r,
+            Rect {
+                x: 40,
+                y: 36,
+                w: 720,
+                h: 480
+            }
+        );
+        let r = fitted_rect(&mon("E", 0, 0, 640, 480, 1.0), 0.8, MIN, MAX);
+        assert_eq!(
+            r,
+            Rect {
+                x: 0,
+                y: 0,
+                w: 640,
+                h: 432
             }
         );
     }

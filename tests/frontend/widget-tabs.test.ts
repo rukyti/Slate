@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { dayLine, sectionPercent } from "../../src/features/widget/tabs";
 import { shouldApplySize, windowSizeFor } from "../../src/features/widget/size";
-import { bitmapPath, PIXEL_ICONS } from "../../src/components/pixelIcons";
 
 describe("widget tabs helpers", () => {
   it("sectionPercent rounds and handles empty sections", () => {
@@ -33,17 +32,5 @@ describe("widget size presets", () => {
     expect(shouldApplySize(null, "medium", false)).toBe(true);
     expect(shouldApplySize("medium", "medium", true)).toBe(false);
     expect(shouldApplySize("medium", "large", true)).toBe(true);
-  });
-});
-
-describe("pixel icons", () => {
-  it("merges horizontal runs into rectangles", () => {
-    expect(bitmapPath(["##.#"])).toBe("M0 0h2v1h-2zM3 0h1v1h-1z");
-  });
-
-  it("matches the design's bitmaps", () => {
-    expect(PIXEL_ICONS.plus.d).toBe("M3 1h1v1h-1zM3 2h1v1h-1zM1 3h5v1h-5zM3 4h1v1h-1zM3 5h1v1h-1z");
-    expect(PIXEL_ICONS.check).toMatchObject({ w: 7, h: 7 });
-    expect(PIXEL_ICONS.resize).toMatchObject({ w: 6, h: 5 });
   });
 });

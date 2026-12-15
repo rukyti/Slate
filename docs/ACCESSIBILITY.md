@@ -46,16 +46,22 @@ sticky notes and the dashboard. Zoom and text size combine.
 
 - **Reduced motion**: when the OS asks for reduced motion, all transitions and animations are
   turned off, whatever the Animations setting says. Turning Animations off in Settings does the same.
-- **Increased contrast** (`prefers-contrast: more`): secondary text uses the full text colour and
-  hairlines become solid.
+- **Increased contrast**: Settings > Appearance > Sticky notes > High contrast (Off / On / Follow
+  system; the default follows `prefers-contrast: more`). Every window then sets
+  `data-contrast="more"`: secondary text uses the full text colour and hairlines become solid; the
+  stickies get a black or white body and black glyphs on the title bar.
 - **Windows High Contrast / forced colours**: system colours are used for focus rings, selected
   items (tabs, navigation, segmented controls, switches) and ticked checkboxes, so they stay
-  visible. Controls that are normally borderless get a border.
-- **Dark mode**: Settings > Appearance > Theme can follow the system.
+  visible. Controls that are normally borderless get a border, title bars get a line under them,
+  and colour swatches keep their colours.
+- **Dark mode**: Settings > Appearance > Theme can follow the system, and the sticky note style can
+  follow the theme.
+- The collapsible task section of each sticky is a disclosure button (`aria-expanded`,
+  `aria-controls`); Enter and Space toggle it.
 
 ## Screen readers
 
-- Icon-only buttons have names (for example "Minimise", "Note menu", "Switch to dashboard").
+- Icon-only buttons have names (for example "Minimise", "Note menu", "Open dashboard").
 - Toasts and the zoom label are announced through a polite live region; errors use `role="alert"`.
 - Dashboard views have one `h1` each, with `h2`/`h3` for sections.
 - Widget tasks are exposed as checkboxes named by the task title, with priority, time and state in

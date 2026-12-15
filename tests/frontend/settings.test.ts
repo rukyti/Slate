@@ -54,7 +54,7 @@ describe("SettingsView", () => {
     expect(screen.getByText("Changes save automatically.")).toBeTruthy();
     const legends = Array.from(document.querySelectorAll(".set-group > legend")).map((l) => l.textContent);
     expect(legends).toEqual([
-      "Startup", "System tray", "Keyboard shortcuts", "Appearance", "Widget",
+      "Startup", "System tray", "Keyboard shortcuts", "Appearance", "Sticky notes", "Widget",
       "Tasks", "Notifications", "Widget details", "Date & time", "Data & backup", "Export & import", "About",
     ]);
     for (const legend of legends) expect(screen.getByRole("group", { name: legend! })).toBeTruthy();
@@ -102,6 +102,9 @@ describe("SettingsView", () => {
     expect((await pick("Text size", "Large")).appearance.fontSize).toBe("large");
     expect((await pick("Widget size", "Large")).widget.size).toBe("large");
     expect((await pick("Opens on", "Week")).widget.opensOn).toBe("weekly");
+    expect((await pick("Note colour", "Blue")).appearance.noteColor).toBe("blue");
+    expect((await pick("Note style", "Colour")).appearance.noteStyle).toBe("color");
+    expect((await pick("High contrast", "On")).appearance.highContrast).toBe("on");
     m.updateSettings.mockClear();
     await fireEvent.click(screen.getByRole("switch", { name: "Animations" }));
     await waitFor(() => expect((m.updateSettings.mock.calls[0][0] as Settings).appearance.animations).toBe(false));
@@ -117,6 +120,15 @@ describe("SettingsView", () => {
     m.updateSettings.mockClear();
     await fireEvent.change(screen.getByLabelText("Placement"), { target: { value: "normal" } });
     await waitFor(() => expect((m.updateSettings.mock.calls[0][0] as Settings).widget.desktopMode).toBe("normal"));
+  });
+
+  it("Sticky notes: one swatch per palette colour, named as shown, the saved one checked", async () => {
+    render(SettingsView);
+    const group = screen.getByRole("radiogroup", { name: "Note colour" });
+    const names = within(group).getAllByRole("radio").map((r) => r.textContent);
+    expect(names).toEqual(["Yellow", "Green", "Pink", "Purple", "Blue", "Grey"]);
+    expect(within(group).getByRole("radio", { name: "Yellow" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByLabelText("Note colour", { selector: "select" })).toBeNull();
   });
 
   it("moves between key options with the arrow keys", async () => {

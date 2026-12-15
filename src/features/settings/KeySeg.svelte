@@ -1,16 +1,13 @@
 <!--
   Segmented control acting as a radio group (e.g. Light / Dark / System). Arrow keys move
-  the selection, as with native radios. Options may carry a pixel icon; with `swatches`
-  each option is a colour swatch and its label is for screen readers only.
+  the selection, as with native radios. With `swatches` each option is a colour swatch and its label is for screen readers only.
 -->
 <script lang="ts" generics="T extends string">
-  import PixelIcon from "../dashboard/PixelIcon.svelte";
-  import type { PixelIconName } from "../dashboard/pixelIcons";
-
   let {
     options, value, onchange, label, disabled = false, id = undefined, swatches = false,
   }: {
-    options: { value: T; label: string; icon?: PixelIconName; swatch?: string; title?: string; aria?: string; cls?: string }[];
+    /** `swatch` names a tint class; `fill` is a colour drawn as the swatch. */
+    options: { value: T; label: string; swatch?: string; fill?: string; title?: string; aria?: string; cls?: string }[];
     value: T;
     onchange: (v: T) => void;
     label: string;
@@ -34,7 +31,7 @@
   {#each options as o (o.value)}
     <button type="button" role="radio" class={o.cls} aria-checked={o.value === value} aria-label={o.aria} tabindex={o.value === value ? 0 : -1}
       title={o.title} {disabled} onclick={() => onchange(o.value)}>
-      {#if o.icon}<PixelIcon name={o.icon} />{/if}{#if o.swatch}<i class={`tint-sw tint-${o.swatch}`} aria-hidden="true"></i>{/if}<span class:sr-only={swatches}>{o.label}</span>
+      {#if o.swatch}<i class={`tint-sw tint-${o.swatch}`} aria-hidden="true"></i>{/if}{#if o.fill}<i class="tint-sw" style:background={o.fill} aria-hidden="true"></i>{/if}<span class:sr-only={swatches}>{o.label}</span>
     </button>
   {/each}
 </div>

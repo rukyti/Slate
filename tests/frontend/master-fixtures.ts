@@ -1,7 +1,7 @@
 // Shared fixtures + api mock factory for master-window tests.
 import { vi } from "vitest";
 import type {
-  AppInfo, BlockInput, Conflict, DayDetail, DayStat, Note, NoteColor, NoteQuery, Occurrence, OverviewStats, ScheduleBlock, ScheduleTemplate, Settings, WeekAgenda, WeekSchedule,
+  AppInfo, BlockInput, Conflict, DayDetail, DayStat, Note, NoteColor, NoteQuery, Occurrence, OverviewStats, ScheduleBlock, ScheduleTemplate, Settings, WeekAgenda, WeekSchedule, WidgetView,
 } from "../../src/types";
 
 export function day(date: string, o: Partial<DayStat> = {}): DayStat {
@@ -10,8 +10,8 @@ export function day(date: string, o: Partial<DayStat> = {}): DayStat {
 
 export const settingsFixture = (): Settings => ({
   general: { launchOnStartup: false, startWithWidgetVisible: true, minimiseToTray: true, weekStart: 0, dailyResetTime: "04:00", timeFormat: "h24", dateFormat: "ymd", trayClick: "dashboard", closeAction: "hide_to_tray" },
-  appearance: { theme: "light", widgetColor: "classic_yellow", fontSize: "medium", widgetOpacity: 1, compact: false, showCompleted: true, showProgress: true, animations: true, lcdTint: "sage", pixelTexture: "subtle" },
-  widget: { visible: true, locked: false, rememberDimensions: true, showSectionHeadings: true, collapseEmptySections: false, desktopMode: "desktop", collapsedSections: [], opensOn: "daily", size: "medium" },
+  appearance: { theme: "light", noteColor: "yellow", noteStyle: "dark", highContrast: "system", fontSize: "medium", widgetOpacity: 1, compact: false, showCompleted: true, showProgress: true, animations: true, lcdTint: "sage", pixelTexture: "subtle" },
+  widget: { visible: true, locked: false, rememberDimensions: true, showSectionHeadings: true, collapseEmptySections: false, desktopMode: "desktop", collapsedSections: [], opensOn: "daily", size: "medium", tasksOpen: true, noteId: null },
   tasks: { defaultSection: "daily", defaultPriority: "normal", defaultRecurring: true, missedBehavior: "mark_missed", completedOrdering: "in_place" },
   notifications: { enabled: false, taskReminders: true, deadlineReminders: false, deadlineLeadMinutes: 30, overdueReminders: false, dailySummary: false, dailySummaryTime: "08:00", quietHours: false, quietStart: "22:00", quietEnd: "07:00" },
   shortcuts: { quickAdd: "Ctrl+Alt+N", openMaster: "Ctrl+Alt+S", toggleWidget: "Ctrl+Alt+W" },
@@ -52,8 +52,8 @@ export function occ(id: number, o: Partial<Occurrence> = {}): Occurrence {
 }
 
 // ---- schedule fixtures (week of Mon 2026-12-07)
-export function block(date: string, weekday: number, start: string, end: string, label: string, id: number | null = null): ScheduleBlock {
-  return { id, date, weekday, start, end, label, color: "slate", startUtc: `${date}T${start}:00Z`, endUtc: `${date}T${end}:00Z` };
+export function block(date: string, weekday: number, start: string, end: string, label: string, id: number | null = null, eventId: number | null = null): ScheduleBlock {
+  return { id, eventId, date, weekday, start, end, label, color: "slate", startUtc: `${date}T${start}:00Z`, endUtc: `${date}T${end}:00Z` };
 }
 
 export const templatesFixture = (): ScheduleTemplate[] => [
@@ -102,7 +102,7 @@ export function agendaFixture(o: Partial<WeekAgenda> = {}): WeekAgenda {
 export function note(id: number, o: Partial<Note> = {}): Note {
   return {
     id, title: `Note ${id}`, contentHtml: `<div>Note ${id}</div><div>Line two of ${id}</div>`, contentText: `Note ${id}\nLine two of ${id}`,
-    color: "yellow", alwaysOnTop: false, open: false, archived: false,
+    color: "yellow", alwaysOnTop: false, tasksOpen: true, open: false, archived: false,
     createdAt: "2026-12-10T09:00:00Z", updatedAt: "2026-12-11T10:30:00Z", archivedAt: null, ...o,
   };
 }
@@ -134,7 +134,10 @@ export function makeApiMock() {
     applyTemplateToWeeks: vi.fn(async (_w: string, _n: number, _t: number) => [weekFixture({ source: "template" })]),
     resetWeek: vi.fn(async (_w: string) => weekFixture()),
     saveWeekAsTemplate: vi.fn(async (_w: string, name: string) => ({ id: 3, name, isDefault: false, blocks: [] }) as ScheduleTemplate),
+    addEvent: vi.fn(async (date: string, start: string, end: string, label: string, _c: string) => ({ ...block(date, 0, start, end, label, null, 77) })),
+    deleteEvent: vi.fn(async (_id: number) => {}),
     commitmentsBetween: vi.fn(async (_f: string, _t: string) => [] as ScheduleBlock[]),
+    widgetView: vi.fn(async () => ({ productivityDate: "2026-12-10", generatedUtc: "2026-12-10T09:00:00Z", sections: [], commitmentsToday: [] }) as WidgetView),
     checkDeadline: vi.fn(async (_d: string, _t: string | null) => [] as Conflict[]),
     weekAgenda: vi.fn(async (_w: string) => agendaFixture()),
     dayDetail: vi.fn(async (date: string): Promise<DayDetail> => ({ date, stat: day(date), occurrences: [], completedThatDay: [], commitments: [] })),

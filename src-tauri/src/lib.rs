@@ -70,7 +70,8 @@ fn on_second_instance(app: &AppHandle, argv: Vec<String>) {
     log::info!("second launch forwarded ({flags:?})");
     windows::defer(app, move |app| {
         if flags.is_plain() {
-            if let Err(e) = windows::show_widget(app, true) {
+            // The dashboard opened next takes focus.
+            if let Err(e) = windows::show_widget(app, true, false) {
                 log::warn!("show widget failed: {}", e.code);
             }
             run_action(app, ShortcutAction::OpenMaster);
@@ -98,7 +99,7 @@ fn initial_windows(app: &AppHandle, flags: LaunchFlags) {
         || !tray;
     let mut widget_shown = false;
     if want_widget {
-        match windows::ensure_widget(app) {
+        match windows::ensure_widget(app, !flags.autostart) {
             Ok(_) => widget_shown = true,
             Err(e) => log::error!("widget could not be created: {}", e.code),
         }
@@ -246,6 +247,8 @@ pub fn run() {
             commands::schedule::apply_template_to_weeks,
             commands::schedule::reset_week,
             commands::schedule::save_week_as_template,
+            commands::schedule::add_event,
+            commands::schedule::delete_event,
             commands::schedule::commitments_between,
             commands::schedule::check_deadline,
             commands::schedule::week_agenda,
@@ -255,7 +258,10 @@ pub fn run() {
             commands::notes::save_note_content,
             commands::notes::set_note_color,
             commands::notes::set_note_always_on_top,
+            commands::notes::set_note_tasks_open,
             commands::notes::open_note,
+            commands::notes::get_widget_note,
+            commands::notes::save_widget_note,
             commands::notes::close_note,
             commands::notes::show_all_notes,
             commands::notes::archive_note,

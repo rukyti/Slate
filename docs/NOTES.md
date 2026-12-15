@@ -16,6 +16,7 @@ Free-form sticky notes that live next to the task widget. There can be several a
   - `created_at`
   - `updated_at`
   - An index on `archived_at`.
+- Migration `0006_note_tasks.sql` adds `tasks_open` (1 = the note's task section is expanded).
 - Positions and sizes go in the existing `window_positions` table, under the label `note-<id>`. Deleting a note removes that row too.
 - Limits: `content_html` is at most 200 KB. A longer note is rejected with the `invalid` code.
 - Every change emits `slate://changed` with the scope `notes`.
@@ -51,22 +52,32 @@ Free-form sticky notes that live next to the task widget. There can be several a
 - The tray menu has two new items: "New note" and "Show all notes".
 
 ## Note window UI
-- A thin title bar in the note's accent colour, which is also the drag region. It holds `+` (new note) on the left, and `•••` (menu) and `×` (close) on the right.
-- The body is dark charcoal with white text, using the Simpler-pass tokens.
+- Every sticky, the main one included, has the same layout: title bar, task section, text.
+- A thin title bar in the note's accent colour, which is also the drag region. It holds `+` (new note) on the left, and the dashboard key, `•••` (menu) and `×` (close) on the right.
+- Below it, today's tasks in a collapsible section ("Tasks · 3 left", a disclosure button). It uses the same rows and actions as the main sticky (`TaskPanel.svelte`); the main sticky adds its Today / Week / Month tabs. Whether it is expanded is kept per note (`tasks_open`) and, for the main sticky, in `settings.widget.tasksOpen`.
+- The text fills the rest (`NoteText.svelte`, shared with the main sticky).
+- The body follows Settings > Appearance > Sticky notes: dark charcoal with a colour bar, or tinted with the note colour, and high contrast.
 - The `•••` menu has:
   - the colour swatches
   - "Always on top"
   - "Convert selection to task"
+  - "Open dashboard"
   - "Open notes library"
   - "Archive note"
 - Small format keys (bold, italic, underline, strikethrough, bullet list, checklist) appear only when the note has focus. Keyboard shortcuts also work: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+X for strikethrough, Ctrl+Shift+8 for bullets, Ctrl+Shift+C for a checklist.
 - Autosave runs 500 ms after typing stops, and again on blur and on close.
+- New notes take the note colour from Settings > Appearance > Sticky notes.
+
+## The main sticky's text
+- Stored as an ordinary note, so search, backup and the library cover it. `settings.widget.noteId` points at it.
+- The note is created by `save_widget_note` the first time something is written, and again if the old one was archived or deleted. Only the store sets `noteId`; `update_settings` keeps the stored value.
+- Opening that note from the library shows the main sticky instead of a second window.
 
 ## Dashboard
 - The sidebar gets a "Notes" entry. It opens a library view with:
   - a search box
   - an Active / Archive tab
   - cards showing the title, a preview, the colour and the updated time
-- Actions on a card: Open on desktop, Archive, Restore, and Delete forever (archive only, after a confirm dialog).
+- Actions on a card: Open on desktop, Archive, Restore, and Delete (after a confirm dialog; also offered on active notes).
 - The global search also returns matching notes.
 - Navigation view names: `notes` and `notes-archive`.

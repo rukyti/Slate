@@ -11,12 +11,12 @@ use ts_rs::TS;
 pub type Id = i64;
 
 macro_rules! str_enum {
-    ($(#[$m:meta])* $name:ident { $($variant:ident = $s:literal),+ $(,)? }) => {
+    ($(#[$m:meta])* $name:ident { $($(#[$vm:meta])* $variant:ident = $s:literal),+ $(,)? }) => {
         $(#[$m])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
         #[serde(rename_all = "snake_case")]
         #[ts(export)]
-        pub enum $name { $($variant),+ }
+        pub enum $name { $($(#[$vm])* $variant),+ }
         impl $name {
             pub fn as_str(self) -> &'static str { match self { $(Self::$variant => $s),+ } }
             pub fn parse(s: &str) -> Option<Self> { match s { $($s => Some(Self::$variant),)+ _ => None } }
@@ -62,7 +62,13 @@ str_enum!(
 str_enum!(CompletedOrdering { InPlace = "in_place", Bottom = "bottom" });
 str_enum!(ThemeMode { System = "system", Light = "light", Dark = "dark" });
 str_enum!(
-    WidgetColor { ClassicYellow = "classic_yellow", SoftSage = "soft_sage", DustyBlue = "dusty_blue", SoftPink = "soft_pink", WarmWhite = "warm_white", Graphite = "graphite" }
+    /// Body of the sticky windows: charcoal with a colour bar, tinted with the note colour, or
+    /// following the app theme (light = colour, dark = charcoal).
+    NoteStyle { Dark = "dark", Color = "color", Theme = "theme" }
+);
+str_enum!(
+    /// In-app high contrast; `System` follows the OS "increase contrast" preference.
+    ContrastMode { Off = "off", On = "on", System = "system" }
 );
 str_enum!(
     /// LCD screen tint of the Retro design.
@@ -562,7 +568,12 @@ pub struct GeneralSettings {
 #[ts(export)]
 pub struct AppearanceSettings {
     pub theme: ThemeMode,
-    pub widget_color: WidgetColor,
+    /// Colour of the main sticky and the default for new notes. Older settings stored this as
+    /// `widgetColor` with its own names; the aliases on `NoteColor` read those.
+    #[serde(alias = "widgetColor")]
+    pub note_color: NoteColor,
+    pub note_style: NoteStyle,
+    pub high_contrast: ContrastMode,
     pub font_size: FontSize,
     /// 0.35..=1.0 background opacity.
     pub widget_opacity: f64,
@@ -588,6 +599,10 @@ pub struct WidgetSettings {
     /// Tab the widget shows when it opens.
     pub opens_on: Section,
     pub size: WidgetSize,
+    /// The task section of the sticky is expanded.
+    pub tasks_open: bool,
+    /// Note holding the sticky's free text; assigned by the store when it is first saved.
+    pub note_id: Option<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -668,7 +683,9 @@ impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
             theme: ThemeMode::Light,
-            widget_color: WidgetColor::ClassicYellow,
+            note_color: NoteColor::Yellow,
+            note_style: NoteStyle::Dark,
+            high_contrast: ContrastMode::System,
             font_size: FontSize::Medium,
             widget_opacity: 1.0,
             compact: false,
@@ -692,6 +709,8 @@ impl Default for WidgetSettings {
             collapsed_sections: vec![],
             opens_on: Section::Daily,
             size: WidgetSize::Medium,
+            tasks_open: true,
+            note_id: None,
         }
     }
 }
@@ -890,13 +909,18 @@ pub struct ScheduleTemplate {
     pub blocks: Vec<TemplateBlock>,
 }
 
-/// A concrete commitment on a date (from a customised week or the default template).
+/// A concrete commitment on a date (from a customised week, the default template or a
+/// one-off dated event).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ScheduleBlock {
-    /// Row id for customised weeks; None when it comes from the default template.
+    /// Row id for customised weeks; None when it comes from the default template or an event.
     pub id: Option<Id>,
+    /// Set for a one-off event on a specific date. Such blocks are not part of the weekly
+    /// schedule: editing the week or saving it as a template leaves them out.
+    #[serde(default)]
+    pub event_id: Option<Id>,
     pub date: NaiveDate,
     pub weekday: u8,
     pub start: String,
@@ -959,8 +983,16 @@ pub struct WeekAgenda {
 // ---------------------------------------------------------------- sticky notes
 
 str_enum!(
-    /// Accent colour of a sticky note's title bar.
-    NoteColor { Purple = "purple", Yellow = "yellow", Green = "green", Pink = "pink", Blue = "blue", Grey = "grey" }
+    /// Accent colour of a sticky note's title bar. The aliases are the names the widget colour
+    /// setting used before it shared this palette.
+    NoteColor {
+        #[serde(alias = "warm_white")] Purple = "purple",
+        #[serde(alias = "classic_yellow")] Yellow = "yellow",
+        #[serde(alias = "soft_sage")] Green = "green",
+        #[serde(alias = "soft_pink")] Pink = "pink",
+        #[serde(alias = "dusty_blue")] Blue = "blue",
+        #[serde(alias = "graphite")] Grey = "grey",
+    }
 );
 
 /// A free-form sticky note. Each open note is its own window labelled `note-<id>`; its
@@ -978,6 +1010,8 @@ pub struct Note {
     pub content_text: String,
     pub color: NoteColor,
     pub always_on_top: bool,
+    /// The note's task section is expanded.
+    pub tasks_open: bool,
     /// Window currently shown on the desktop. Closing a note sets this false; content is kept.
     pub open: bool,
     pub archived: bool,

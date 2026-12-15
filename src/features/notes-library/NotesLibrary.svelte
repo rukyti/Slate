@@ -158,6 +158,7 @@
             {:else}
               <button type="button" class="text-btn" aria-label={`Open ${title} on desktop`} onclick={() => openNote(n)}>Open on desktop</button>
               <button type="button" class="text-btn" aria-label={`Archive ${title}`} onclick={() => archiveNote(n)}>Archive</button>
+              <button type="button" class="text-btn nl-danger" aria-label={`Delete ${title}`} onclick={() => (toDelete = n)}>Delete</button>
             {/if}
           </span>
         </li>

@@ -5,7 +5,7 @@
   import type { CalendarMonth, DayDetail, DayStat, Occurrence } from "../../types";
   import { settings } from "../../stores/settings.svelte";
   import { formatBlockOn, formatDate, formatLongDate, parseDate, toDateString } from "../../utils/format";
-  import Icon from "../../components/Icon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import { pct } from "../../components/charts/charts";
   import StatusPill from "../history/StatusPill.svelte";
   import { addMonths, buildMonthGrid, monthTitle, weekdayHeaders } from "./grid";
@@ -152,11 +152,11 @@
   <header class="view-head">
     <h1 id="cal-title">Calendar</h1>
     <div class="toolbar cal-nav">
-      <button type="button" class="icon-btn" aria-label="Previous year" onclick={() => shift(-12)}><Icon name="chevronLeft" /><Icon name="chevronLeft" /></button>
-      <button type="button" class="icon-btn" aria-label="Previous month" onclick={() => shift(-1)}><Icon name="chevronLeft" /></button>
+      <button type="button" class="icon-btn" aria-label="Previous year" onclick={() => shift(-12)}><LineIcon name="chevronLeft" size={16} /><LineIcon name="chevronLeft" size={16} /></button>
+      <button type="button" class="icon-btn" aria-label="Previous month" onclick={() => shift(-1)}><LineIcon name="chevronLeft" size={16} /></button>
       <span class="cal-month" aria-live="polite">{monthTitle(year, month)}</span>
-      <button type="button" class="icon-btn" aria-label="Next month" onclick={() => shift(1)}><Icon name="chevronRight" /></button>
-      <button type="button" class="icon-btn" aria-label="Next year" onclick={() => shift(12)}><Icon name="chevronRight" /><Icon name="chevronRight" /></button>
+      <button type="button" class="icon-btn" aria-label="Next month" onclick={() => shift(1)}><LineIcon name="chevronRight" size={16} /></button>
+      <button type="button" class="icon-btn" aria-label="Next year" onclick={() => shift(12)}><LineIcon name="chevronRight" size={16} /><LineIcon name="chevronRight" size={16} /></button>
       <button type="button" class="btn btn-sm" onclick={goToday}>Today</button>
     </div>
   </header>
@@ -232,7 +232,7 @@
       {:else}
         <p class="muted">Loading…</p>
       {/if}
-      <button type="button" class="btn btn-sm" onclick={() => nav.openEditor({ mode: "create", initialDate: selected })}><Icon name="plus" size={14} /> Add task for this day</button>
+      <button type="button" class="btn btn-sm" onclick={() => nav.openEditor({ mode: "create", initialDate: selected })}><LineIcon name="plus" size={14} /> Add task for this day</button>
     </section>
   </div>
 </section>

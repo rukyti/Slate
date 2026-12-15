@@ -3,7 +3,7 @@
   import { onMount, type Snippet } from "svelte";
   import { api, onChange } from "../../services/api";
   import type { Task } from "../../types";
-  import Icon from "../../components/Icon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import ConfirmDialog from "../../components/master/ConfirmDialog.svelte";
   import { formatDate } from "../../utils/format";
   import { scheduleSummary } from "./labels";
@@ -59,8 +59,8 @@
             <td>{scheduleSummary(t.schedule)}</td>
             <td>{t.archivedUtc ? formatDate(t.archivedUtc, { year: true }) : "—"}</td>
             <td class="row-actions">
-              <button type="button" class="btn btn-sm" onclick={() => restore(t)}><Icon name="undo" size={14} /> Restore</button>
-              <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (toDelete = t)}><Icon name="trash" size={14} /> Delete permanently</button>
+              <button type="button" class="btn btn-sm" onclick={() => restore(t)}><LineIcon name="undo" size={14} /> Restore</button>
+              <button type="button" class="btn btn-sm btn-danger-ghost" onclick={() => (toDelete = t)}><LineIcon name="trash" size={14} /> Delete permanently</button>
             </td>
           </tr>
         {:else}

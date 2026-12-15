@@ -1,8 +1,8 @@
 <!--
   Overview (Slate Retro, simpler pass): title with the range in pixel type, a 7 days /
-  30 days / Year segmented control (other ranges in a small menu), four stats separated by
-  hairlines, a one-line summary of the rest, daily completion blocks, the 12-month heatmap
-  and the "This month" grid.
+  30 days / Year segmented control (other ranges in a small menu), "Coming up" (the next
+  seven days), four stats separated by hairlines, a one-line summary of the rest, daily
+  completion blocks, the 12-month heatmap and the "This month" grid.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -13,7 +13,8 @@
   import Heatmap from "../../components/charts/Heatmap.svelte";
   import MonthRates from "../../components/charts/MonthRates.svelte";
   import DailyStack from "./DailyStack.svelte";
-  import { OTHER_RANGES, RANGE_KEYS, STAT_INFO, addDays, alsoLine, lcdPct, rangeCaption, rangeForKey, type RangeKey } from "./overview";
+  import ComingUp from "./ComingUp.svelte";
+  import { OTHER_RANGES, RANGE_KEYS, STAT_INFO, addDays, alsoLine, lcdPct, rangeCaption, rangeForKey, upcomingDays, type RangeKey } from "./overview";
   import { nav } from "./nav.svelte";
 
   type Sel = RangeKey | (typeof OTHER_RANGES)[number]["value"];
@@ -29,6 +30,8 @@
   let error = $state<string | null>(null);
   let loading = $state(true);
   let token = 0;
+  let upcoming = $state<ReturnType<typeof upcomingDays> | null>(null);
+  let upToken = 0;
 
   let weekStart = $derived(settings.value?.general.weekStart ?? 0);
   let customInvalid = $derived(sel === "custom" && (!customFrom || !customTo || customFrom > customTo));
@@ -63,6 +66,16 @@
     }
   }
 
+  async function loadUpcoming() {
+    const my = ++upToken;
+    try {
+      const [view, blocks] = await Promise.all([api.widgetView(), api.commitmentsBetween(today, addDays(today, 6))]);
+      if (my === upToken) upcoming = upcomingDays(view, blocks, view.productivityDate);
+    } catch {
+      // The stats error banner covers a failing backend; this section just stays empty.
+    }
+  }
+
   $effect(() => {
     // Re-run when the range changes.
     void sel; void customFrom; void customTo;
@@ -70,8 +83,10 @@
   });
 
   onMount(() => {
+    void loadUpcoming();
     const un = onChange((e) => {
       if (e.scopes.some((s) => s === "occurrences" || s === "tasks" || s === "data" || s === "day" || s === "categories")) void load(true);
+      if (e.scopes.some((s) => s === "occurrences" || s === "tasks" || s === "data" || s === "day" || s === "schedule")) void loadUpcoming();
     });
     return () => { void un.then((f) => f()); };
   });
@@ -114,6 +129,13 @@
     <p class="banner banner-error" role="alert">Couldn’t load statistics: {error}</p>
   {/if}
 
+  {#if upcoming}
+    <section class="ov-sec ov-first" aria-labelledby="ov-up">
+      <div class="sec-head ruled"><h2 id="ov-up">Coming up</h2></div>
+      <ComingUp days={upcoming.days} later={upcoming.later} />
+    </section>
+  {/if}
+
   {#if stats}
     <div class="stat-row" aria-busy={loading}>
       <div class="stat" class:provisional={prov} title={STAT_INFO.rate}>
@@ -147,7 +169,11 @@
           <span><i class="sw pat-pending"></i>Open</span>
         </div>
       </div>
-      <DailyStack days={stats.daily} {today} />
+      {#if stats.daily.some((d) => d.scheduled > 0)}
+        <DailyStack days={stats.daily} {today} />
+      {:else}
+        <p class="muted">Nothing was scheduled in this range yet. Ticked, missed and skipped tasks show up here day by day.</p>
+      {/if}
     </section>
 
     <section class="ov-sec" aria-labelledby="ov-heat">

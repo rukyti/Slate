@@ -7,4 +7,12 @@ export type WidgetSettings = { visible: boolean, locked: boolean, rememberDimens
 /**
  * Tab the widget shows when it opens.
  */
-opensOn: Section, size: WidgetSize, };
+opensOn: Section, size: WidgetSize, 
+/**
+ * The task section of the sticky is expanded.
+ */
+tasksOpen: boolean, 
+/**
+ * Note holding the sticky's free text; assigned by the store when it is first saved.
+ */
+noteId: number | null, };

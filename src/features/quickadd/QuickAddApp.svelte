@@ -11,13 +11,14 @@
   import { zoom } from "../../utils/zoom";
   import { api } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
-  import PixelIcon from "../../components/PixelIcon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import TaskEditor from "../tasks/TaskEditor.svelte";
-  import { applyLcd, resolveScheme, watchColorScheme } from "../widget/theme";
+  import { applyContrast, applyLcd, resolveScheme, watchColorScheme, watchContrast } from "../widget/theme";
 
   const BLUR_GRACE_MS = 150;
 
   let prefersDark = $state(false);
+  let prefersMore = $state(false);
   let nonce = $state(0);
   let card: HTMLDivElement | undefined = $state();
   let ready = $state(false);
@@ -33,6 +34,7 @@
       root.dataset.fontSize = s.appearance.fontSize;
       root.style.setProperty("--note-opacity", "1");
       root.dataset.animations = s.appearance.animations ? "on" : "off";
+      applyContrast(s.appearance.highContrast, prefersMore, root);
     }
   });
 
@@ -68,6 +70,7 @@
     settings.start().catch(() => {}).finally(() => (ready = true));
     cleanups.push(zoom.subscribe(() => { lastH = 0; fitWindow(); }));
     cleanups.push(watchColorScheme((d) => (prefersDark = d)));
+    cleanups.push(watchContrast((m) => (prefersMore = m)));
 
     let blurTimer: ReturnType<typeof setTimeout> | null = null;
     const onBlur = () => {
@@ -95,9 +98,9 @@
 <main class="qa">
   <div class="qa-card" bind:this={card}>
     <div class="qa-head" data-tauri-drag-region>
-      <PixelIcon name="plus" />
+      <LineIcon name="plus" />
       <span class="qa-title" data-tauri-drag-region>New task</span>
-      <span class="qa-keys" data-tauri-drag-region><PixelIcon name="enter" />to add · Esc to cancel</span>
+      <span class="qa-keys" data-tauri-drag-region><LineIcon name="enter" />to add · Esc to cancel</span>
     </div>
     <div class="qa-screen">
       {#if ready}

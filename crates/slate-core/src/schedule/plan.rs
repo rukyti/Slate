@@ -50,41 +50,46 @@ pub(crate) fn validate_name(name: &str) -> CoreResult<String> {
     Ok(n.to_string())
 }
 
-/// Validate and normalise blocks (trimmed labels, "HH:MM" times), sorted by weekday and start.
+/// Validate and normalise one block (trimmed label, "HH:MM" times).
+pub(crate) fn validate_block(b: BlockInput) -> CoreResult<BlockInput> {
+    if b.weekday > 6 {
+        return Err(CoreError::invalid(
+            "weekday must be 0 (Monday) to 6 (Sunday)",
+        ));
+    }
+    let start = time_field(&b.start, "start time")?;
+    let end = time_field(&b.end, "end time")?;
+    if start == end {
+        return Err(CoreError::invalid(
+            "a block must not start and end at the same time",
+        ));
+    }
+    let label = b.label.trim();
+    if label.is_empty() || label.chars().count() > MAX_LABEL {
+        return Err(CoreError::invalid(format!(
+            "block label must be 1-{MAX_LABEL} characters"
+        )));
+    }
+    Ok(BlockInput {
+        weekday: b.weekday,
+        start: hhmm(start),
+        end: hhmm(end),
+        label: label.to_string(),
+        color: b.color,
+    })
+}
+
+/// Validate and normalise blocks, sorted by weekday and start.
 pub(crate) fn validate_blocks(blocks: Vec<BlockInput>) -> CoreResult<Vec<BlockInput>> {
     if blocks.len() > MAX_BLOCKS {
         return Err(CoreError::invalid(format!(
             "at most {MAX_BLOCKS} blocks are allowed"
         )));
     }
-    let mut out = Vec::with_capacity(blocks.len());
-    for b in blocks {
-        if b.weekday > 6 {
-            return Err(CoreError::invalid(
-                "weekday must be 0 (Monday) to 6 (Sunday)",
-            ));
-        }
-        let start = time_field(&b.start, "start time")?;
-        let end = time_field(&b.end, "end time")?;
-        if start == end {
-            return Err(CoreError::invalid(
-                "a block must not start and end at the same time",
-            ));
-        }
-        let label = b.label.trim();
-        if label.is_empty() || label.chars().count() > MAX_LABEL {
-            return Err(CoreError::invalid(format!(
-                "block label must be 1-{MAX_LABEL} characters"
-            )));
-        }
-        out.push(BlockInput {
-            weekday: b.weekday,
-            start: hhmm(start),
-            end: hhmm(end),
-            label: label.to_string(),
-            color: b.color,
-        });
-    }
+    let mut out = blocks
+        .into_iter()
+        .map(validate_block)
+        .collect::<CoreResult<Vec<_>>>()?;
     out.sort_by(|a, b| (a.weekday, &a.start, &a.end).cmp(&(b.weekday, &b.start, &b.end)));
     Ok(out)
 }
@@ -93,6 +98,7 @@ pub(crate) fn validate_blocks(blocks: Vec<BlockInput>) -> CoreResult<Vec<BlockIn
 #[derive(Debug, Clone)]
 pub(crate) struct RawBlock {
     pub id: Option<Id>,
+    pub event_id: Option<Id>,
     pub date: NaiveDate,
     pub start: String,
     pub end: String,
@@ -128,6 +134,7 @@ impl RawBlock {
         let end_utc = ctx.resolve_local(end_date.and_time(et)).max(start_utc);
         ScheduleBlock {
             id: self.id,
+            event_id: self.event_id,
             date: self.date,
             weekday: weekday_of(self.date),
             start: self.start.clone(),
@@ -260,6 +267,53 @@ pub(crate) fn write_week(
     Ok(())
 }
 
+// ---------------------------------------------------------------- one-off events (storage)
+
+/// One-off events starting on dates in [from, to].
+pub(crate) fn load_events(
+    conn: &Connection,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> CoreResult<Vec<RawBlock>> {
+    let mut st = conn.prepare_cached(
+        "SELECT id, date, start_time, end_time, label, color FROM schedule_events
+          WHERE date BETWEEN ?1 AND ?2 ORDER BY date, start_time, end_time, id",
+    )?;
+    let rows = st.query_map([fmt_date(from), fmt_date(to)], |r| {
+        Ok((
+            r.get::<_, Id>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?,
+            r.get::<_, String>(5)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (id, date, start, end, label, color) = row?;
+        out.push(RawBlock {
+            id: None,
+            event_id: Some(id),
+            date: parse_date(&date)?,
+            start,
+            end,
+            label,
+            color: color_of(&color),
+        });
+    }
+    Ok(out)
+}
+
+/// Insert a validated event (`b.weekday` is ignored; the date decides). Returns its id.
+pub(crate) fn insert_event(conn: &Connection, date: NaiveDate, b: &BlockInput) -> CoreResult<Id> {
+    conn.prepare_cached(
+        "INSERT INTO schedule_events(date, start_time, end_time, label, color) VALUES(?1, ?2, ?3, ?4, ?5)",
+    )?
+    .execute(params![fmt_date(date), b.start, b.end, b.label, b.color.as_str()])?;
+    Ok(conn.last_insert_rowid())
+}
+
 // ---------------------------------------------------------------- planner
 
 /// Raw (unresolved) content of one week.
@@ -290,7 +344,15 @@ impl<'a> Planner<'a> {
         })
     }
 
+    /// The week's own content plus the one-off events dated inside it.
     fn load_week(&self, monday: NaiveDate) -> CoreResult<RawWeek> {
+        let mut week = self.load_base_week(monday)?;
+        week.blocks
+            .extend(load_events(self.conn, monday, monday + Duration::days(6))?);
+        Ok(week)
+    }
+
+    fn load_base_week(&self, monday: NaiveDate) -> CoreResult<RawWeek> {
         let m = fmt_date(monday);
         let row: Option<(Option<Id>, Option<String>)> = self
             .conn
@@ -321,6 +383,7 @@ impl<'a> Planner<'a> {
                 let (id, date, start, end, label, color) = row?;
                 blocks.push(RawBlock {
                     id: Some(id),
+                    event_id: None,
                     date: parse_date(&date)?,
                     start,
                     end,
@@ -350,6 +413,7 @@ impl<'a> Planner<'a> {
                     .iter()
                     .map(|b| RawBlock {
                         id: None,
+                        event_id: None,
                         date: monday + Duration::days(b.weekday as i64),
                         start: b.start.clone(),
                         end: b.end.clone(),

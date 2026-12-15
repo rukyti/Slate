@@ -8,7 +8,7 @@ import NoteApp from "../../src/features/notes/NoteApp.svelte";
 function noteFixture(p: Partial<Note> = {}): Note {
   return {
     id: 7, title: "Groceries", contentHtml: "<div>Groceries</div><div>Buy milk today</div>", contentText: "Groceries\nBuy milk today",
-    color: "purple", alwaysOnTop: false, open: true, archived: false,
+    color: "purple", alwaysOnTop: false, tasksOpen: true, open: true, archived: false,
     createdAt: "2026-12-12T10:00:00Z", updatedAt: "2026-12-12T10:00:00Z", archivedAt: null,
     ...p,
   };
@@ -19,7 +19,7 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("../../src/services/api", async (orig) => {
   const actual = await orig<typeof import("../../src/services/api")>();
-  const { settingsFixture } = await import("./widgetFixtures");
+  const { settingsFixture, widgetView } = await import("./widgetFixtures");
   const handlers: ((e: ChangeEvent) => void)[] = [];
   const api = {
     getSettings: vi.fn(async () => settingsFixture()),
@@ -32,6 +32,8 @@ vi.mock("../../src/services/api", async (orig) => {
     setNoteAlwaysOnTop: vi.fn(async (id: number, onTop: boolean) => noteFixture({ id, alwaysOnTop: onTop })),
     noteTextToTask: vi.fn(async (_id: number, text: string, section: Section) => ({ id: 99, title: text, section })),
     openMaster: vi.fn(async (_v: string | null) => {}),
+    setNoteTasksOpen: vi.fn(async (id: number, open: boolean) => noteFixture({ id, tasksOpen: open })),
+    widgetView: vi.fn(async () => widgetView()),
   };
   const onChange = vi.fn(async (h: (e: ChangeEvent) => void) => { handlers.push(h); return () => {}; });
   m.ref = { api, onChange, handlers };
@@ -175,7 +177,7 @@ describe("NoteApp", () => {
     await user.click(screen.getByRole("menuitemradio", { name: "Blue" }));
     expect(api().setNoteColor).toHaveBeenCalledWith(7, "blue");
     expect(sn.dataset.color).toBe("blue");
-    expect(sn.style.getPropertyValue("--sn-bar")).toBe("#86ADDB");
+    expect(document.documentElement.style.getPropertyValue("--w-bar")).toBe("#86ADDB");
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
@@ -317,5 +319,38 @@ describe("NoteApp", () => {
     fireEvent.focusOut(editor);
     await waitFor(() => expect(api().saveNoteContent).toHaveBeenCalledTimes(2));
     expect(api().saveNoteContent).toHaveBeenLastCalledWith(7, "<div>v1</div>");
+  });
+
+  it("shows today's tasks above the text, in a section that can be collapsed and remembers it", async () => {
+    const { user } = await setup();
+    expect(await screen.findByText("Water the plants")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    const toggle = screen.getByRole("button", { name: /^Tasks/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await user.click(toggle);
+    expect(api().setNoteTasksOpen).toHaveBeenCalledWith(7, false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)!.hidden).toBe(true);
+  });
+
+  it("opens collapsed when the note was left collapsed; a failed save reverts it", async () => {
+    const { user } = await setup({ tasksOpen: false });
+    const toggle = screen.getByRole("button", { name: /^Tasks/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    api().setNoteTasksOpen.mockRejectedValueOnce(new Error("disk full"));
+    await user.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+    expect(toast.current?.kind).toBe("error");
+  });
+
+  it("the title bar and the menu open the dashboard", async () => {
+    const { user, container } = await setup();
+    const keys = [...container.querySelectorAll("header.sn-bar button")].map((b) => b.getAttribute("aria-label"));
+    expect(keys).toEqual(["New note", "Open dashboard", "Note menu", "Close note"]);
+    await user.click(screen.getByRole("button", { name: "Open dashboard" }));
+    expect(api().openMaster).toHaveBeenLastCalledWith("overview");
+    await user.click(screen.getByRole("button", { name: "Note menu" }));
+    await user.click(screen.getByRole("menuitem", { name: "Open dashboard" }));
+    expect(api().openMaster).toHaveBeenCalledTimes(2);
   });
 });

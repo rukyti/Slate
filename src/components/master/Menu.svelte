@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { moveFocus } from "../../utils/focus";
 
   let {
     label,
@@ -41,11 +42,8 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (!open) return;
-    const els = itemsEls();
-    const i = els.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); moveFocus(itemsEls(), e.key === "ArrowDown" ? 1 : -1); }
     else if (e.key === "Tab") close(false);
   }
 

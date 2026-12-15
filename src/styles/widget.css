@@ -1,10 +1,11 @@
 /*
-  Sticky widget + quick-add window.
+  Sticky widget + quick-add window (the sticky tokens and task rows also serve note windows).
 
   The sticky widget looks like a Windows Sticky Note:
-  a thin title bar in an accent colour (--w-bar / --w-bar-fg, set from appearance.widgetColor by
-  features/widget/theme.ts + accent.ts), then a dark charcoal body with crisp white text, in
-  both app themes. Square corners, a flat 1px border, hairlines, no gradients or shadows.
+  a thin title bar in the note colour (--w-bar / --w-bar-fg, set by features/widget/theme.ts from
+  the shared palette in features/notes/colors.ts), then the body: charcoal with crisp white text
+  (note style "dark"), or tinted with the note colour and dark text (data-note-style="color").
+  Square corners, a flat 1px border, hairlines, no gradients or shadows.
 
   The quick-add window keeps the flat sage "Simpler pass" look: one surface tinted by data-lcd
   sage|grey|amber and data-theme light|dark, hard drop shadow (4px inset in its window).
@@ -15,9 +16,8 @@
 */
 
 /* ---- widget tokens ---- */
-:root:is([data-window="widget"], [data-window="quickadd"]) {
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) {
   --w-font: "Helvetica Neue", Helvetica, Arimo, Arial, "Liberation Sans", sans-serif;
-  --w-dot: "DotGothic16", ui-monospace, monospace;
   --w-surface: #C9CFBE;      /* the one surface */
   --w-raised: #D3D8C9;       /* lifted row, typing row, menus */
   --w-ink: #2C322D;          /* text, the dark accent, card border */
@@ -61,7 +61,7 @@
 }
 
 /* ---- shared tokens read by TaskEditor, menus, toasts and dialogs ---- */
-:root:is([data-window="widget"], [data-window="quickadd"]) {
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) {
   --fg: var(--w-ink);
   --fg-muted: var(--w-ink-2);
   --divider: var(--w-hair);
@@ -94,8 +94,8 @@
   --w-pat-checker: repeating-conic-gradient(var(--w-ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
   --w-pat-dots: radial-gradient(var(--w-ink) 0.8px, transparent 1px) 0 0 / 3px 3px;
 }
-/* ---- the sticky widget: charcoal body in every theme (after the shared tokens, so it wins) ---- */
-:root[data-window="widget"] {
+/* ---- the stickies (widget and notes): charcoal body by default (after the shared tokens, so it wins) ---- */
+:root:is([data-window="widget"], [data-window^="note-"]) {
   --w-surface: #2B2B2B;
   --w-raised: #363636;
   --w-ink: #F2F2F0;
@@ -123,6 +123,42 @@
   --w-pat-dots: radial-gradient(var(--w-ink-2) 0.8px, transparent 1px) 0 0 / 3px 3px;
 }
 
+/* Note style "colour": the body tinted with the note colour, near-black text (13:1 and more on
+   all six; secondary text 6.5:1 and more), and a hairline under the bar, which is only about
+   2:1 against the tinted body. */
+:root:is([data-window="widget"], [data-window^="note-"])[data-note-style="color"] {
+  --w-surface: color-mix(in srgb, var(--w-bar) 30%, #FFFFFF);
+  --w-raised: color-mix(in srgb, var(--w-bar) 15%, #FFFFFF);
+  --w-ink: #1C1C1C;
+  --w-ink-2: #474747;
+  --w-ink-3: #4F4F4F;
+  --w-rest: rgba(0, 0, 0, .14);
+  --w-on-ink: #F2F2F0;
+  --w-hair: rgba(0, 0, 0, .16);
+  --w-hover: rgba(0, 0, 0, .06);
+  --w-border: rgba(0, 0, 0, .4);
+  --w-bar-rule: rgba(0, 0, 0, .3);
+  --border: rgba(0, 0, 0, .35);
+  --scrim: rgba(0, 0, 0, .25);
+  --toast-bg: #1C1C1C;
+  --toast-fg: #F2F2F0;
+  --toast-accent: #F2F2F0;
+}
+/* High contrast (Settings > Appearance, or the OS preference): black or white body, full-strength
+   text and lines, black glyphs on the bar. !important beats the bar colours set inline. */
+:root:is([data-window="widget"], [data-window^="note-"])[data-contrast="more"] {
+  --w-surface: #000000; --w-raised: #1A1A1A; --w-ink: #FFFFFF; --w-ink-2: #FFFFFF; --w-ink-3: #FFFFFF;
+  --w-rest: rgba(255, 255, 255, .35); --w-on-ink: #000000; --w-hair: rgba(255, 255, 255, .6);
+  --w-hover: rgba(255, 255, 255, .16); --w-border: #FFFFFF; --w-bar-rule: #000000; --border: #FFFFFF;
+  --w-bar-fg: #000000 !important;
+}
+:root:is([data-window="widget"], [data-window^="note-"])[data-contrast="more"][data-note-style="color"] {
+  --w-surface: #FFFFFF; --w-raised: #F0F0F0; --w-ink: #000000; --w-ink-2: #000000; --w-ink-3: #000000;
+  --w-rest: rgba(0, 0, 0, .3); --w-on-ink: #FFFFFF; --w-hair: rgba(0, 0, 0, .6);
+  --w-hover: rgba(0, 0, 0, .08); --w-border: #000000; --border: #000000;
+  --toast-bg: #000000; --toast-fg: #FFFFFF; --toast-accent: #FFFFFF;
+}
+
 :root:is([data-window="widget"], [data-window="quickadd"]),
 :root:is([data-window="widget"], [data-window="quickadd"]) body { background: transparent; }
 :root:is([data-window="widget"], [data-window="quickadd"]) body {
@@ -139,8 +175,7 @@
 :root[data-window="widget"][data-widget-size="large"] { --w-scale: 1.12; --w-pad: 14px; }
 :root[data-window="quickadd"] :focus-visible { outline: 2px solid var(--w-ink); outline-offset: 2px; }
 /* The sticky is small and clipped at its edges, so its ring is drawn just inside each control. */
-:root[data-window="widget"] :focus-visible { outline: 2px solid var(--w-ink); outline-offset: -2px; }
-.dot { font-family: var(--w-dot); font-weight: 400; font-variant-numeric: tabular-nums; }
+:root:is([data-window="widget"], [data-window^="note-"]) :focus-visible { outline: 2px solid var(--w-ink); outline-offset: -2px; }
 
 /* ---- the card: charcoal body, flat 1px border, square corners ---- */
 .note {
@@ -163,6 +198,7 @@
   align-items: stretch;
   background: var(--w-bar);
   color: var(--w-bar-fg);
+  border-bottom: 1px solid var(--w-bar-rule, transparent);
 }
 .bar-drag { flex: 1; min-width: 0; }
 .bkey {
@@ -176,7 +212,7 @@
 }
 .bkey:hover { background: rgba(0, 0, 0, .12); }
 .bkey:active { background: rgba(0, 0, 0, .22); }
-:root[data-window="widget"] .bkey:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+:root:is([data-window="widget"], [data-window^="note-"]) .bkey:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* ---- date line, progress line, commitments ---- */
 .dateline {
@@ -194,6 +230,8 @@
 .dateline .count { font-variant-numeric: tabular-nums; }
 .progress { flex: none; height: 2px; margin: 6px var(--w-pad) 0; background: var(--w-rest); }
 .progress-fill { display: block; height: 100%; max-width: 100%; background: var(--w-bar); }
+/* On a tinted body the bar colour barely shows; the fill takes the text colour instead. */
+:root:is([data-note-style="color"], [data-contrast="more"]) .progress-fill { background: var(--w-ink); }
 
 .commit-line {
   flex: none; display: flex; align-items: center; gap: 5px; min-width: 0;
@@ -201,6 +239,30 @@
   font-size: 0.82em; color: var(--w-ink-2);
 }
 .commitments { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- task section: a disclosure key over the list. Expanded, it takes the height its rows need
+   (at most 70%) and the text below gets the rest; collapsed, the text fills the sticky. ---- */
+.tasks { flex: none; min-height: 0; display: flex; flex-direction: column; }
+.tasks.open { flex: 0 1 auto; max-height: 70%; }
+.tasks-toggle {
+  flex: none;
+  width: 100%;
+  min-height: 24px;
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px var(--w-pad);
+  border: 0; border-bottom: 1px solid var(--w-hair); border-radius: 0;
+  background: transparent;
+  color: var(--w-ink-2);
+  font-size: 0.85em;
+  text-align: left;
+}
+.tasks-toggle:hover { background: var(--w-hover); color: var(--w-ink); }
+.tasks-name { color: var(--w-ink); font-weight: 700; }
+.tasks-left { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tasks-toggle .ln-icon { flex: none; margin-left: auto; }
+.tasks-region { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.tasks-region[hidden] { display: none; }
+.tasks.open .tasks-toggle { border-bottom-color: transparent; }
 
 /* ---- tabs: small text tabs, the selected one white with a 1px underline ---- */
 .tabs {
@@ -353,7 +415,7 @@
 .overdue-text { flex: 1; }
 .overdue-list { padding-left: 8px; border-left: 1px solid var(--w-ink-3); margin: 4px 0; }
 
-.edit-slot { padding: 6px; margin: 4px -6px; background: var(--w-raised); border: 1px solid rgba(255, 255, 255, .18); }
+.edit-slot { padding: 6px; margin: 4px -6px; background: var(--w-raised); border: 1px solid var(--w-hair); }
 
 /* ---- inline add row (opened by "+" / Ctrl+N) ---- */
 .add-box {
@@ -372,14 +434,14 @@
   font-size: 0.82em; line-height: 12px; color: var(--w-ink-3);
   pointer-events: none;
 }
-:root[data-window="widget"] .add-box .te-title.te-input {
+:root:is([data-window="widget"], [data-window^="note-"]) .add-box .te-title.te-input {
   height: 34px;
   padding: 0 56px 0 20px;
   border: 0;
   background: transparent;
   caret-color: var(--w-ink);
 }
-:root[data-window="widget"] .add-box .te-title.te-input:focus { border: 0; box-shadow: none; }
+:root:is([data-window="widget"], [data-window^="note-"]) .add-box .te-title.te-input:focus { border: 0; box-shadow: none; }
 
 /* ---- error / empty states ---- */
 .state {
@@ -402,32 +464,32 @@
 .grip { position: absolute; right: 1px; bottom: 1px; z-index: 3; display: flex; padding: 2px; color: var(--w-ink-3); cursor: se-resize; }
 
 /* ---- shared components, flat skin (scoped to the widget + quick-add windows) ---- */
-:root:is([data-window="widget"], [data-window="quickadd"]) :is(.te-input, .te-btn, .dlg-input, .dlg-btn) { border-radius: 0; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-input { border-color: color-mix(in srgb, var(--w-ink) 45%, transparent); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-input:focus { border-color: var(--w-ink); box-shadow: 0 0 0 1px var(--w-ink); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-input:focus-visible { outline: none; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-btn-primary,
-:root:is([data-window="widget"], [data-window="quickadd"]) .dlg-btn:is(.primary, .danger) {
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) :is(.te-input, .te-btn, .dlg-input, .dlg-btn) { border-radius: 0; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-input { border-color: color-mix(in srgb, var(--w-ink) 45%, transparent); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-input:focus { border-color: var(--w-ink); box-shadow: 0 0 0 1px var(--w-ink); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-input:focus-visible { outline: none; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-btn-primary,
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .dlg-btn:is(.primary, .danger) {
   background: var(--w-ink); color: var(--w-on-ink); border-color: var(--w-ink); font-weight: 700;
 }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-label { color: var(--w-ink-2); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-warn { border-left: 2px solid var(--w-ink); border-radius: 0; background: var(--w-hover); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-bar { gap: 4px; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-bar .te-btn-primary { margin-left: auto; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .te-more { padding-left: 2px; padding-right: 4px; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-label { color: var(--w-ink-2); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-warn { border-left: 2px solid var(--w-ink); border-radius: 0; background: var(--w-hover); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-bar { gap: 4px; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-bar .te-btn-primary { margin-left: auto; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .te-more { padding-left: 2px; padding-right: 4px; }
 /* Segmented controls: plain text, the selected one on the dark accent. */
-:root:is([data-window="widget"], [data-window="quickadd"]) .seg { border: 0; border-radius: 0; padding: 0; gap: 2px; background: transparent; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .seg button { border-radius: 0; color: var(--w-ink-2); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .seg button:hover { color: var(--w-ink); background: var(--w-hover); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .seg button[aria-checked="true"] { background: var(--w-ink); color: var(--w-on-ink); font-weight: 700; box-shadow: none; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .seg-sm button { padding: 1px 5px; font-size: 0.85em; }
-:root:is([data-window="widget"], [data-window="quickadd"]) :is(.pm, .sd) { border-radius: 0; box-shadow: var(--w-shadow); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .pm-item { border-radius: 0; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .sd-title { font-size: 1em; font-weight: 700; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .toast { border-radius: 0; box-shadow: var(--w-shadow); }
-:root:is([data-window="widget"], [data-window="quickadd"]) .toast-undo { text-decoration: underline; font-weight: 700; }
-:root:is([data-window="widget"], [data-window="quickadd"]) .toast-undo:hover { background: color-mix(in srgb, var(--w-on-ink) 15%, transparent); }
-:root:is([data-window="widget"], [data-window="quickadd"]) input[type="checkbox"] { accent-color: var(--w-ink); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .seg { border: 0; border-radius: 0; padding: 0; gap: 2px; background: transparent; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .seg button { border-radius: 0; color: var(--w-ink-2); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .seg button:hover { color: var(--w-ink); background: var(--w-hover); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .seg button[aria-checked="true"] { background: var(--w-ink); color: var(--w-on-ink); font-weight: 700; box-shadow: none; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .seg-sm button { padding: 1px 5px; font-size: 0.85em; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) :is(.pm, .sd) { border-radius: 0; box-shadow: var(--w-shadow); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .pm-item { border-radius: 0; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .sd-title { font-size: 1em; font-weight: 700; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .toast { border-radius: 0; box-shadow: var(--w-shadow); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .toast-undo { text-decoration: underline; font-weight: 700; }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) .toast-undo:hover { background: color-mix(in srgb, var(--w-on-ink) 15%, transparent); }
+:root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) input[type="checkbox"] { accent-color: var(--w-ink); }
 
 /* ---- quick-add window ---- */
 .qa { height: 100%; }

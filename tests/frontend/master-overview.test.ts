@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
-import { makeApiMock, statsFixture } from "./master-fixtures";
+import { block, makeApiMock, occ, statsFixture } from "./master-fixtures";
 
 vi.mock("../../src/services/api", async () => {
   const f = await import("./master-fixtures");
@@ -10,7 +10,8 @@ vi.mock("../../src/services/api", async () => {
 import { api } from "../../src/services/api";
 import Overview from "../../src/features/dashboard/Overview.svelte";
 import { nav } from "../../src/features/dashboard/nav.svelte";
-import { alsoLine, chartBuckets, describeEvent, rangeCaption, rangeForKey } from "../../src/features/dashboard/overview";
+import { alsoLine, chartBuckets, describeEvent, rangeCaption, rangeForKey, upcomingDays } from "../../src/features/dashboard/overview";
+import type { WidgetView } from "../../src/types";
 import { day } from "./master-fixtures";
 
 const m = api as unknown as ReturnType<typeof makeApiMock>;
@@ -107,5 +108,59 @@ describe("overview helpers", () => {
     expect(weekly.buckets.length).toBe(9);
     expect(weekly.buckets[0].completed).toBe(7);
     expect(chartBuckets(days.slice(0, 7), "2026-11-03").buckets.find((b) => b.current)?.key).toBe("2026-11-03");
+  });
+});
+
+const open = (id: number, due: string, o = {}) =>
+  occ(id, { title: `Task ${id}`, state: "pending", outcome: "pending", completedUtc: null, effectiveDeadlineUtc: due, hasDueTime: true, periodEnd: "2026-12-01", ...o });
+const viewOf = (items: ReturnType<typeof occ>[], overdue: ReturnType<typeof occ>[] = []): WidgetView => ({
+  productivityDate: "2026-12-10", generatedUtc: "2026-12-10T09:00:00Z", commitmentsToday: [],
+  sections: [{ section: "daily", items, overdue, completed: 0, total: items.length, periodStart: "2026-12-10", periodEnd: "2026-12-10" }],
+});
+
+describe("upcomingDays", () => {
+  it("places open tasks on their due day, overdue on today, and counts the rest as later", () => {
+    const view = viewOf(
+      [open(1, "2026-12-10T12:00:00Z"), open(2, "2026-12-11T12:00:00Z"), open(3, "2026-12-30T12:00:00Z"), open(4, "2026-12-10T12:00:00Z", { state: "completed" })],
+      [open(5, "2026-12-08T12:00:00Z", { isOverdue: true })],
+    );
+    const { days, later } = upcomingDays(view, [block("2026-12-12", 5, "09:00", "17:00", "Work")], "2026-12-10");
+    expect(days.map((d) => d.label).slice(0, 2)).toEqual(["Today", "Tomorrow"]);
+    expect(days).toHaveLength(7);
+    expect(days[0].tasks.map((t) => t.id)).toEqual([5, 1]);
+    expect(days[1].tasks.map((t) => t.id)).toEqual([2]);
+    expect(days[2].blocks.map((b) => b.label)).toEqual(["Work"]);
+    expect(later).toBe(1);
+  });
+
+  it("puts a task without a due time on the day before its reset deadline", () => {
+    const daily = open(1, "2026-12-11T04:00:00", { hasDueTime: false, periodEnd: "2026-12-11" });
+    const delayed = open(2, "2026-12-12T04:00:00", { hasDueTime: false, periodEnd: "2026-12-11", state: "delayed" });
+    const weekly = open(3, "2026-12-14T04:00:00", { hasDueTime: false, periodEnd: "2026-12-14" });
+    const { days } = upcomingDays(viewOf([daily, delayed, weekly]), [], "2026-12-10");
+    expect(days[0].tasks.map((t) => t.id)).toEqual([1]);
+    expect(days[1].tasks.map((t) => t.id)).toEqual([2]);
+    expect(days[3].tasks.map((t) => t.id)).toEqual([3]);
+  });
+});
+
+describe("Overview coming up", () => {
+  beforeEach(() => { vi.clearAllMocks(); nav.go("overview"); });
+  afterEach(() => cleanup());
+
+  it("shows the next days and opens a day in the calendar", async () => {
+    m.overviewStats.mockResolvedValue(statsFixture());
+    m.widgetView.mockResolvedValue(viewOf([open(1, "2026-12-11T12:00:00Z", { title: "Revise notes" })]));
+    render(Overview);
+    expect(await screen.findByText("Revise notes")).toBeTruthy();
+    expect(m.commitmentsBetween).toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: /Tomorrow/ }));
+    expect(nav.date).toBe("2026-12-11");
+  });
+
+  it("explains an empty daily completion chart", async () => {
+    m.overviewStats.mockResolvedValue(statsFixture({ daily: [] }));
+    render(Overview);
+    expect(await screen.findByText(/Nothing was scheduled in this range yet/)).toBeTruthy();
   });
 });

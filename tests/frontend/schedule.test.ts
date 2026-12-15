@@ -14,7 +14,8 @@ import { nav } from "../../src/features/dashboard/nav.svelte";
 import { setFormatPrefs } from "../../src/utils/format";
 import { block, day, makeApiMock } from "./master-fixtures";
 import {
-  isoMonday, layoutWeek, nextMatchingDate, relativeDays, sectionForDue, shiftBlocks, validateBlocks,
+  formatDayPreview, isoMonday, layoutWeek, nextMatchingDate, parseDayInput, relativeDays, sectionForDue, shiftBlocks, toInputs,
+  validateBlocks,
 } from "../../src/features/schedule/scheduleModel";
 
 const m = api as unknown as ReturnType<typeof makeApiMock>;
@@ -145,6 +146,68 @@ describe("SchedulePage", () => {
   });
 });
 
+describe("SchedulePage one-off events", () => {
+  beforeEach(async () => {
+    const f = await import("./master-fixtures");
+    m.weekAgenda.mockImplementation(async () => f.agendaFixture());
+  });
+
+  it("adds an event on a typed date without customising the week", async () => {
+    const user = await setup();
+    await user.click(screen.getByRole("button", { name: /Edit week/ }));
+    const dlg = screen.getByRole("dialog");
+    await user.click(within(dlg).getByRole("radio", { name: "On a date" }));
+    const date = within(dlg).getByLabelText("Event date");
+    await user.type(date, "32nd");
+    expect(within(dlg).getByText("Couldn't read that date.")).toBeTruthy();
+    await user.clear(date);
+    // Today is Sat 12 Dec 2026.
+    await user.type(date, "16th");
+    expect(within(dlg).getByText("Wed 16 Dec 2026")).toBeTruthy();
+    await fireEvent.input(within(dlg).getByLabelText("Event start"), { target: { value: "09:30" } });
+    await fireEvent.input(within(dlg).getByLabelText("Event end"), { target: { value: "12:00" } });
+    const label = within(dlg).getByLabelText("Event label");
+    await user.clear(label);
+    await user.type(label, "Exam");
+    await user.click(within(dlg).getByRole("button", { name: "Add event" }));
+    expect(within(dlg).getByRole("list", { name: "One-off events" }).textContent).toContain("Exam");
+    await user.click(within(dlg).getByRole("button", { name: "Save week" }));
+    await waitFor(() => expect(m.addEvent).toHaveBeenCalledWith("2026-12-16", "09:30", "12:00", "Exam", "slate"));
+    expect(m.setWeekBlocks).not.toHaveBeenCalled();
+    // The exam is in the next week, which is shown afterwards.
+    await waitFor(() => expect(m.weekAgenda).toHaveBeenLastCalledWith("2026-12-14"));
+  });
+
+  it("shows dated events in the grid, deletes them there and keeps them out of the weekly rows", async () => {
+    const exam = block("2026-12-09", 2, "09:00", "12:00", "Exam", null, 5);
+    m.weekAgenda.mockImplementation(async () => {
+      const f = await import("./master-fixtures");
+      return f.agendaFixture({ schedule: f.weekFixture({ blocks: [...f.weekFixture().blocks, exam] }) });
+    });
+    const user = await setup();
+    expect(screen.getByText("Exam")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Edit week/ }));
+    let dlg = screen.getByRole("dialog");
+    expect(within(dlg).getAllByLabelText("Label")).toHaveLength(3);
+    await user.click(within(dlg).getByRole("button", { name: "Remove Exam on Wed 9 Dec 2026" }));
+    await user.click(within(dlg).getByRole("button", { name: "Save week" }));
+    await waitFor(() => expect(m.deleteEvent).toHaveBeenCalledWith(5));
+    expect(m.setWeekBlocks).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Delete Exam" }));
+    dlg = screen.getByRole("alertdialog", { name: "Delete event?" });
+    expect(dlg.textContent).toContain("Wed 9 Dec 2026");
+    await user.click(within(dlg).getByRole("button", { name: "Delete" }));
+    expect(m.deleteEvent).toHaveBeenLastCalledWith(5);
+  });
+
+  it("hides the Due strip when the week has no date-only deadlines", async () => {
+    await setup();
+    expect(screen.queryByRole("rowheader", { name: "Due" })).toBeNull();
+  });
+});
+
 describe("Calendar schedule bits", () => {
   it("lists the day's commitments and marks days with commitments (one call per month)", async () => {
     m.dayDetail.mockImplementation(async (date: string) => ({
@@ -177,6 +240,33 @@ describe("scheduleModel", () => {
     const carry = layoutWeek("2026-12-14", [block("2026-12-13", 6, "20:00", "09:00", "Shift")]).segments;
     expect(carry).toHaveLength(1);
     expect(carry[0]).toMatchObject({ day: 0, startMin: 0, endMin: 9 * 60, continuedFrom: true });
+  });
+
+  it("ends the hour range at 22:00 unless something runs later", () => {
+    expect(layoutWeek("2026-12-07", [block("2026-12-08", 1, "09:00", "10:00", "A")]).endHour).toBe(22);
+    expect(layoutWeek("2026-12-07", [block("2026-12-08", 1, "21:00", "22:30", "A")]).endHour).toBe(23);
+    expect(layoutWeek("2026-12-07", [block("2026-12-08", 1, "22:00", "02:00", "Night")]).endHour).toBe(24);
+    expect(layoutWeek("2026-12-07", [block("2026-12-09", 2, "09:00", "12:00", "Exam", null, 5)]).segments[0].eventId).toBe(5);
+  });
+
+  it("reads typed dates as the next matching day", () => {
+    const today = "2026-12-15"; // Tuesday
+    const cases: [string, string | null][] = [
+      ["16", "2026-12-16"], ["16th", "2026-12-16"], [" 15th ", "2026-12-15"], ["14", "2027-01-14"], ["1st", "2027-01-01"],
+      ["31", "2026-12-31"], ["16 dec", "2026-12-16"], ["Dec 16", "2026-12-16"], ["december 16th", "2026-12-16"],
+      ["16th of December", "2026-12-16"], ["16 Dec, 2027", "2027-12-16"], ["1 jan", "2027-01-01"], ["sept 3", "2027-09-03"],
+      ["30 feb", null], ["29 feb", "2028-02-29"], ["16/12", "2026-12-16"], ["16.12.", "2026-12-16"], ["3/1", "2027-01-03"],
+      ["12/16", "2026-12-16"], ["16/12/27", "2027-12-16"], ["13/13", null], ["2026-12-16", "2026-12-16"], ["2026-02-30", null],
+      ["today", today], ["Tomorrow", "2026-12-16"], ["", null], ["next week", null], ["de 16", null], ["32", null], ["0", null],
+    ];
+    for (const [text, want] of cases) expect(parseDayInput(text, today), text).toBe(want);
+    // Skips months without that day.
+    expect(parseDayInput("31", "2027-02-01")).toBe("2027-03-31");
+    expect(formatDayPreview("2026-12-16")).toBe("Wed 16 Dec 2026");
+  });
+
+  it("leaves dated events out of the weekly rows", () => {
+    expect(toInputs([block("2026-12-08", 1, "09:00", "10:00", "A"), block("2026-12-09", 2, "09:00", "12:00", "Exam", null, 5)]).map((b) => b.label)).toEqual(["A"]);
   });
 
   it("validates blocks", () => {

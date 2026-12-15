@@ -19,6 +19,10 @@ contentHtml: string,
  */
 contentText: string, color: NoteColor, alwaysOnTop: boolean, 
 /**
+ * The note's task section is expanded.
+ */
+tasksOpen: boolean, 
+/**
  * Window currently shown on the desktop. Closing a note sets this false; content is kept.
  */
 open: boolean, archived: boolean, createdAt: string, updatedAt: string, archivedAt: string | null, };

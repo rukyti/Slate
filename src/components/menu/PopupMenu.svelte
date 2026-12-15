@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import Icon from "../Icon.svelte";
+  import { moveFocus } from "../../utils/focus";
+  import LineIcon from "../LineIcon.svelte";
   import { fallbackMenu, type MenuAction, type MenuEntry } from "./menu.svelte";
 
   let el: HTMLDivElement | undefined = $state();
@@ -33,17 +34,10 @@
     e.action?.();
   }
 
-  function items(): HTMLButtonElement[] {
-    return el ? [...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")] : [];
-  }
-
   function onkeydown(ev: KeyboardEvent) {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
       ev.preventDefault();
-      const d = ev.key === "ArrowDown" ? 1 : -1;
-      list[(i + d + list.length) % list.length]?.focus();
+      if (el) moveFocus([...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")], ev.key === "ArrowDown" ? 1 : -1);
     } else if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
@@ -76,7 +70,7 @@
       onkeydown={(ev) => { if (ev.key === "ArrowRight") { ev.preventDefault(); toggleSub(i, true); } }}
     >
       <span class="pm-check"></span><span class="pm-text">{e.text}</span>
-      <span class="pm-chev" class:open={openSub === i}><Icon name="chevronRight" size={12} /></span>
+      <span class="pm-chev" class:open={openSub === i}><LineIcon name="chevronRight" size={12} /></span>
     </button>
     {#if openSub === i}
       <div class="pm-sub" role="menu" aria-label={e.text}>
@@ -91,7 +85,7 @@
       disabled={e.enabled === false}
       onclick={() => activate(e)}
     >
-      <span class="pm-check">{#if e.checked}<Icon name="check" size={12} stroke={2.25} />{/if}</span>
+      <span class="pm-check">{#if e.checked}<LineIcon name="check" size={12} />{/if}</span>
       <span class="pm-text">{e.text}</span>
     </button>
   {/if}

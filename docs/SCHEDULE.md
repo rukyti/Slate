@@ -15,6 +15,17 @@ Code: `crates/slate-core/src/schedule/`, commands: `src-tauri/src/commands/sched
 - `apply_template_to_weeks` copies blocks into 1-52 consecutive weeks; later template edits do
   not change those copies. `reset_week` removes the customisation.
 
+## One-off events
+- `schedule_events` (schema v5) holds events on a specific date (an exam, an appointment), with
+  the same time, label and colour rules as blocks. The planner lays them over whatever the week
+  resolves to, so they appear in every source (`default`, `template`, `custom`, `empty`) and
+  survive `set_week_blocks`, `apply_template_to_weeks` and `reset_week`.
+- They come back as `ScheduleBlock`s with `eventId` set (and `id` null). The week editor and
+  `save_week_as_template` leave them out; conflicts, the widget and the calendar treat them like
+  any other commitment, including the overnight carry-over into the next day.
+- The editor reads typed dates ("16th", "16 Dec", "16/12") with `parseDayInput` and resolves them
+  to the next matching date, so the weekday never has to be looked up.
+
 ## Time semantics
 - Blocks are calendar-based: "Fri 07:00-15:00" is 07:00 local on that Friday, independent of the
   productivity-day reset time. `end <= start` runs into the next day; the block belongs to the
@@ -45,7 +56,8 @@ section (as "from an earlier period" once that period ends) until the end of the
 follow the missed-task behaviour.
 
 ## Export / import
-The JSON export has an optional `schedule` section `{templates, weeks}`. Import merges templates
-by name (existing names are kept; the file's default only applies when there is no local default)
-and imports weeks only where the week is not customised locally. Older exports without the
-section stay valid.
+The JSON export has an optional `schedule` section `{templates, weeks, events}`. Import merges
+templates by name (existing names are kept; the file's default only applies when there is no local
+default), imports weeks only where the week is not customised locally, and skips an event when one
+with the same date, times and label exists. Older exports without the section (or without
+`events`) stay valid.

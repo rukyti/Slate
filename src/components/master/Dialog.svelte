@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
-  import Icon from "../Icon.svelte";
+  import { focusables, trapTab } from "../../utils/focus";
+  import LineIcon from "../LineIcon.svelte";
 
   let {
     title,
@@ -28,17 +29,10 @@
   const id = `dlg-${Math.random().toString(36).slice(2, 9)}`;
   let box: HTMLDivElement;
 
-  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-  function focusables(): HTMLElement[] {
-    return Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute("data-skip-focus"));
-  }
-
   onMount(() => {
     const prev = document.activeElement as HTMLElement | null;
     const auto = box.querySelector<HTMLElement>("[data-autofocus], [autofocus]");
-    const list = focusables();
-    (auto ?? list.find((el) => !el.classList.contains("dlg-close")) ?? box).focus();
+    (auto ?? focusables(box).find((el) => !el.classList.contains("dlg-close")) ?? box).focus();
     return () => { if (prev && document.contains(prev)) prev.focus(); };
   });
 
@@ -47,12 +41,8 @@
       e.stopPropagation();
       e.preventDefault();
       onclose();
-    } else if (e.key === "Tab") {
-      const list = focusables();
-      if (list.length === 0) { e.preventDefault(); return; }
-      const first = list[0], last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    } else {
+      trapTab(e, box);
     }
   }
 </script>
@@ -66,7 +56,7 @@
   >
     <header class="dlg-head">
       <h2 {id}>{title}</h2>
-      <button type="button" class="icon-btn dlg-close" aria-label="Close" onclick={onclose}><Icon name="close" /></button>
+      <button type="button" class="icon-btn dlg-close" aria-label="Close" onclick={onclose}><LineIcon name="close" size={16} /></button>
     </header>
     <div class="dlg-body">{@render children()}</div>
     {#if footer}<footer class="dlg-foot">{@render footer()}</footer>{/if}

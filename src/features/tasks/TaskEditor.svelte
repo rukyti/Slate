@@ -16,7 +16,7 @@
   import { api } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
   import SegmentedControl from "../../components/form/SegmentedControl.svelte";
-  import Icon from "../../components/Icon.svelte";
+  import LineIcon from "../../components/LineIcon.svelte";
   import WeekdayPicker from "./WeekdayPicker.svelte";
   import {
     applyDueDate, buildNewTask, buildTaskUpdate, draftFromTask, FREQUENCY_LABELS, newDraft, nextDueDate, PRIORITIES,
@@ -348,7 +348,7 @@
     {/if}
     <input id={id("dueTime")} type="time" class="te-input te-time" aria-label="Due time" value={draft.dueTime} oninput={(e) => set("dueTime", e.currentTarget.value)} />
     {#if (draft.frequency === "once" && draft.dueDate) || draft.dueTime}
-      <button type="button" class="te-btn te-btn-quiet" aria-label="Clear due date" title="Clear" onclick={clearDue}><Icon name="close" size={12} /></button>
+      <button type="button" class="te-btn te-btn-quiet" aria-label="Clear due date" title="Clear" onclick={clearDue}><LineIcon name="close" size={12} /></button>
     {/if}
   </div>
   {#if !dueDateShown}
@@ -359,7 +359,7 @@
   <div class="te-conflicts" aria-live="polite">
     {#if serious.length}
       <div class="te-warn" role="status">
-        <Icon name="alert" size={13} />
+        <LineIcon name="alert" size={13} />
         <div>
           <strong>Conflicts with your schedule:</strong>
           {#each serious as c, i (i)}<span class="te-warn-msg">{c.message}</span>{/each}
@@ -462,7 +462,7 @@
       <SegmentedControl label="Section" size="sm" options={sectionOptions} value={draft.section}
         onchange={(s) => { if (draft.frequency === "once") intent = { ...intent, sectionChosen: true }; draft = withSection(draft, s); }} />
       <button type="button" class="te-btn te-btn-quiet te-more" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
-        <span class="te-chev" class:open={expanded}><Icon name="chevronRight" size={12} /></span>More
+        <span class="te-chev" class:open={expanded}><LineIcon name="chevronRight" size={12} /></span>More
       </button>
       <span class="te-spacer"></span>
       {#if !expanded}<button type="submit" class="te-btn te-btn-primary" disabled={saving}>Add</button>{/if}
@@ -476,14 +476,14 @@
         {@render advancedFields()}
       {:else}
         <button type="button" class="te-btn te-btn-quiet te-more te-more-full" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
-          <span class="te-chev" class:open={expanded}><Icon name="chevronRight" size={12} /></span>More options
+          <span class="te-chev" class:open={expanded}><LineIcon name="chevronRight" size={12} /></span>More options
         </button>
         {#if expanded}{@render advancedFields()}{/if}
       {/if}
     </fieldset>
   {/if}
 
-  {#if apiError}<p class="te-api-error" role="alert"><Icon name="alert" size={14} /><span>{apiError}</span></p>{/if}
+  {#if apiError}<p class="te-api-error" role="alert"><LineIcon name="alert" size={14} /><span>{apiError}</span></p>{/if}
 
   {#if showDetails}
     <div class="te-actions">

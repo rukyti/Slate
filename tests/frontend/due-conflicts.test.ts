@@ -19,7 +19,7 @@ vi.mock("../../src/services/api", async (orig) => {
   return { ...actual, api: m.ref.api, onChange: m.ref.onChange };
 });
 
-const block = { id: null, date: "2026-12-18", weekday: 4, start: "07:00", end: "15:00", label: "Work", color: "slate" as const, startUtc: "2026-12-18T07:00:00Z", endUtc: "2026-12-18T15:00:00Z" };
+const block = { id: null, eventId: null, date: "2026-12-18", weekday: 4, start: "07:00", end: "15:00", label: "Work", color: "slate" as const, startUtc: "2026-12-18T07:00:00Z", endUtc: "2026-12-18T15:00:00Z" };
 const overlap: Conflict = { kind: "overlaps", block, message: "Due 08:00 Fri falls during Work (07:00–15:00)" };
 const sameDay: Conflict = { kind: "same_day", block, message: "You have Work (07:00–15:00) that day" };
 

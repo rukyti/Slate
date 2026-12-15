@@ -261,6 +261,7 @@ fn apply_notes(tx: &Transaction, docs: &[NoteDoc], report: &mut ImportReport) ->
 struct ParsedSchedule {
     templates: Vec<(String, bool, Vec<BlockInput>)>,
     weeks: Vec<(NaiveDate, Option<String>, Vec<BlockInput>)>,
+    events: Vec<(NaiveDate, BlockInput)>,
 }
 
 fn schedule_err(path: &str, e: CoreError) -> CoreError {
@@ -345,12 +346,36 @@ fn validate_schedule(doc: &ScheduleDoc) -> CoreResult<ParsedSchedule> {
             .map(str::to_string);
         weeks.push((monday, template, blocks));
     }
-    Ok(ParsedSchedule { templates, weeks })
+    let mut events = Vec::with_capacity(doc.events.len());
+    for (i, e) in doc.events.iter().enumerate() {
+        let p = format!("schedule.events[{i}]");
+        let date = parse_date(&e.date).map_err(|_| bad(&p, "date is not a YYYY-MM-DD date"))?;
+        let b = schedule::validate_block(BlockInput {
+            weekday: 0,
+            start: e.start.clone(),
+            end: e.end.clone(),
+            label: e.label.clone(),
+            color: e
+                .color
+                .as_deref()
+                .and_then(EventColor::parse)
+                .unwrap_or_default(),
+        })
+        .map_err(|e| schedule_err(&p, e))?;
+        events.push((date, b));
+    }
+    Ok(ParsedSchedule {
+        templates,
+        weeks,
+        events,
+    })
 }
 
 /// Merge the schedule: templates whose name already exists locally are kept as they are; a
 /// file default only becomes the default when there is none; weeks already customised locally
-/// are left alone. Returns the number of templates and weeks written.
+/// are left alone; an event identical to an existing one (same date, times and label) is
+/// skipped, so importing the same file twice does not double it. Returns the number of
+/// templates, weeks and events written.
 fn apply_schedule(
     tx: &Transaction,
     s: &ParsedSchedule,
@@ -405,6 +430,18 @@ fn apply_schedule(
         };
         schedule::write_week(tx, *monday, template_id, blocks, now)?;
         written += 1;
+    }
+    for (date, b) in &s.events {
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schedule_events
+              WHERE date = ?1 AND start_time = ?2 AND end_time = ?3 AND label = ?4)",
+            params![fmt_date(*date), b.start, b.end, b.label],
+            |r| r.get(0),
+        )?;
+        if !exists {
+            schedule::insert_event(tx, *date, b)?;
+            written += 1;
+        }
     }
     if kept_templates > 0 {
         report.warnings.push(format!(

@@ -32,3 +32,17 @@ export function dayLine(d: Date, format: DateFormat): string {
   if (format === "ymd") return `${weekday} ${toDateString(d)}`;
   return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
 }
+
+/** Tasks still to do in a section, overdue ones from earlier included. */
+export function tasksLeft(sec: Pick<WidgetSection, "items" | "overdue"> | undefined): number {
+  if (!sec) return 0;
+  const open = (o: { state: string }) => o.state === "pending" || o.state === "overdue" || o.state === "delayed";
+  return sec.items.filter(open).length + sec.overdue.filter(open).length;
+}
+
+/** Summary on the collapsible task section: "3 left", "all done", or "" with no tasks. */
+export function leftLabel(sec: Pick<WidgetSection, "items" | "overdue"> | undefined): string {
+  const n = tasksLeft(sec);
+  if (n > 0) return `${n} left`;
+  return sec && sec.items.length + sec.overdue.length > 0 ? "all done" : "";
+}

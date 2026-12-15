@@ -13,9 +13,11 @@ pub fn get_settings(state: State<'_, AppState>) -> CmdResult<Settings> {
 }
 
 #[tauri::command(async)]
-pub fn update_settings(app: AppHandle, settings: Settings) -> CmdResult<Settings> {
+pub fn update_settings(app: AppHandle, mut settings: Settings) -> CmdResult<Settings> {
     let state = app.state::<AppState>();
     let old = state.settings();
+    // Owned by the store (save_widget_note); a window's older copy must not clear it.
+    settings.widget.note_id = old.widget.note_id;
     if old.widget.visible && !settings.widget.visible {
         win::hide_guard(&app)?;
     }
@@ -58,7 +60,7 @@ pub fn apply(app: &AppHandle, old: Option<&Settings>, new: &Settings) -> Option<
     let visible_now = old.map_or_else(|| win::widget_visible(app), |o| o.widget.visible);
     if visible_now != new.widget.visible {
         let r = if new.widget.visible {
-            win::show_widget(app, false)
+            win::show_widget(app, false, false)
         } else {
             win::hide_widget(app, false)
         };

@@ -24,7 +24,8 @@ pub fn close_quick_add(app: AppHandle) -> CmdResult<()> {
 #[tauri::command(async)]
 pub fn set_widget_visible(app: AppHandle, visible: bool) -> CmdResult<()> {
     if visible {
-        win::show_widget(&app, true)
+        // Toggled from the dashboard's settings: keep focus there.
+        win::show_widget(&app, true, false)
     } else {
         win::hide_widget(&app, true)
     }
@@ -93,7 +94,7 @@ pub fn switch_to_dashboard(app: AppHandle, view: Option<String>) -> CmdResult<()
 /// Two-state switching: show the sticky widget and close the dashboard.
 #[tauri::command(async)]
 pub fn switch_to_sticky(app: AppHandle) -> CmdResult<()> {
-    win::show_widget(&app, true)?;
+    win::show_widget(&app, true, true)?;
     if let Some(w) = app.get_webview_window(win::MASTER) {
         w.destroy()
             .map_err(|e| crate::state::invalid(e.to_string()))?;

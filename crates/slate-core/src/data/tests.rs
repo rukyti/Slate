@@ -929,6 +929,72 @@ fn json_export_import_includes_schedule_and_merges() {
 }
 
 #[test]
+fn json_export_import_round_trips_one_off_events() {
+    use crate::models::EventColor;
+    let day = |s: &str| crate::time::parse_date(s).unwrap();
+    let env = Env::new();
+    let mut a = env.store("a");
+    a.add_event(
+        day("2026-12-16"),
+        "09:00".into(),
+        "12:00".into(),
+        "Exam".into(),
+        EventColor::Blue,
+    )
+    .unwrap();
+    a.add_event(
+        day("2026-12-20"),
+        "22:00".into(),
+        "02:00".into(),
+        "Night out".into(),
+        EventColor::Slate,
+    )
+    .unwrap();
+    let file = env.path("e.json");
+    let doc = export_value(&a, &file);
+    let events = doc["schedule"]["events"].as_array().unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["date"], "2026-12-16");
+    assert_eq!(events[0]["color"], "blue");
+
+    let mut b = env.store("b");
+    b.import_json(&file, &env.backups()).unwrap();
+    // Importing the same file again does not double the events.
+    b.import_json(&file, &env.backups()).unwrap();
+    let got = b
+        .commitments_between(day("2026-12-14"), day("2026-12-20"))
+        .unwrap();
+    assert_eq!(got.len(), 2);
+    assert!(got.iter().all(|e| e.event_id.is_some()));
+    assert_eq!(
+        (got[0].label.as_str(), got[0].color),
+        ("Exam", EventColor::Blue)
+    );
+    assert_eq!(
+        export_value(&b, &env.path("b.json"))["schedule"]["events"],
+        doc["schedule"]["events"]
+    );
+
+    // A schedule section without "events" (written before v5) still imports; a bad event is rejected.
+    let mut old = doc.clone();
+    old["schedule"].as_object_mut().unwrap().remove("events");
+    let old_file = env.path("old.json");
+    std::fs::write(&old_file, serde_json::to_vec(&old).unwrap()).unwrap();
+    env.store("c")
+        .import_json(&old_file, &env.backups())
+        .unwrap();
+    let mut broken = doc.clone();
+    broken["schedule"]["events"][0]["date"] = "16/12/2026".into();
+    let bad_file = env.path("bad.json");
+    std::fs::write(&bad_file, serde_json::to_vec(&broken).unwrap()).unwrap();
+    let err = env
+        .store("d")
+        .import_json(&bad_file, &env.backups())
+        .unwrap_err();
+    assert!(err.to_string().contains("schedule.events[0]"), "{err}");
+}
+
+#[test]
 fn notes_are_backed_up_restored_exported_and_imported() {
     use crate::models::{NoteColor, NoteQuery};
     let env = Env::new();

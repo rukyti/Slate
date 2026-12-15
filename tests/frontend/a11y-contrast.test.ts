@@ -2,6 +2,7 @@
 // control borders. Token values are read straight from the stylesheets.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { NOTE_COLORS } from "../../src/features/notes/colors";
 
 // Vitest runs from the project root.
 const css = (f: string) => readFileSync(`src/styles/${f}`, "utf8");
@@ -63,27 +64,51 @@ describe("dashboard / quick add tokens (lcd.css)", () => {
   }
 });
 
-describe("sticky widget and notes (charcoal body)", () => {
-  it("widget text, secondary and faint text meet AA", () => {
-    const w = tokens("widget.css", ':root[data-window="widget"]');
+const STICKY = ':root:is([data-window="widget"], [data-window^="note-"])';
+
+/** color-mix(in srgb, bar p%, white), as the "colour" note style computes the body. */
+function tint(bar: string, p: number): string {
+  const ch = [1, 3, 5].map((i) => parseInt(bar.slice(i, i + 2), 16));
+  return "#" + ch.map((c) => Math.round(c * p + 255 * (1 - p)).toString(16).padStart(2, "0")).join("");
+}
+
+describe("stickies (widget and notes)", () => {
+  it("dark style: text, secondary and faint text meet AA; every bar colour carries its glyphs", () => {
+    const w = tokens("widget.css", STICKY);
     expect(contrast(w["--w-ink"], w["--w-surface"])).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrast(w["--w-ink-2"], w["--w-surface"])).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrast(w["--w-ink-2"], w["--w-raised"])).toBeGreaterThanOrEqual(AA_TEXT);
     // Completed task titles use --w-ink-3.
     expect(contrast(w["--w-ink-3"], w["--w-surface"])).toBeGreaterThanOrEqual(AA_TEXT);
-    expect(contrast(w["--w-bar-fg"], w["--w-bar"])).toBeGreaterThanOrEqual(AA_TEXT);
+    for (const c of Object.values(NOTE_COLORS)) expect(contrast(c.fg, c.bar)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  it("note text, secondary and placeholder text meet AA", () => {
-    const n = tokens("notes.css", ':root[data-window^="note-"]');
-    expect(contrast(n["--sn-fg"], n["--sn-bg"])).toBeGreaterThanOrEqual(AA_TEXT);
-    expect(contrast(n["--sn-fg-2"], n["--sn-bg"])).toBeGreaterThanOrEqual(AA_TEXT);
-    expect(contrast(n["--sn-fg-3"], n["--sn-bg"])).toBeGreaterThanOrEqual(AA_TEXT);
-    expect(contrast(n["--sn-fg"], n["--sn-raised"])).toBeGreaterThanOrEqual(AA_TEXT);
+  it("colour style: text on every tinted body and raised surface meets AA", () => {
+    const w = tokens("widget.css", `${STICKY}[data-note-style="color"]`);
+    for (const c of Object.values(NOTE_COLORS)) {
+      for (const bg of [tint(c.bar, 0.3), tint(c.bar, 0.15)]) {
+        expect(contrast(w["--w-ink"], bg)).toBeGreaterThanOrEqual(AA_TEXT);
+        expect(contrast(w["--w-ink-2"], bg)).toBeGreaterThanOrEqual(AA_TEXT);
+        expect(contrast(w["--w-ink-3"], bg)).toBeGreaterThanOrEqual(AA_TEXT);
+      }
+    }
+  });
+
+  it("high contrast: black glyphs on every bar, full-strength text on both bodies", () => {
+    for (const c of Object.values(NOTE_COLORS)) expect(contrast("#000000", c.bar)).toBeGreaterThanOrEqual(7);
+    const dark = tokens("widget.css", `${STICKY}[data-contrast="more"]`);
+    const light = tokens("widget.css", `${STICKY}[data-contrast="more"][data-note-style="color"]`);
+    for (const t of [dark, light]) expect(contrast(t["--w-ink-2"], t["--w-surface"])).toBeCloseTo(21, 5);
+  });
+
+  it("note windows use the same tokens", () => {
+    const src = css("notes.css");
+    expect(src).toMatch(/--sn-bg: var\(--w-surface\)/);
+    expect(src).toMatch(/--sn-fg-2: var\(--w-ink-2\)/);
   });
 
   it("quick add (sage light) text meets AA", () => {
-    const q = tokens("widget.css", ':root:is([data-window="widget"], [data-window="quickadd"])');
+    const q = tokens("widget.css", ':root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"])');
     expect(contrast(q["--w-ink"], q["--w-surface"])).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrast(q["--w-ink-2"], q["--w-surface"])).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrast(q["--w-ink-2"], q["--w-raised"])).toBeGreaterThanOrEqual(AA_TEXT);

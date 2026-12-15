@@ -1,5 +1,6 @@
-// Accent colours for sticky-note title bars: muted, early-2000s desktop swatches. The bar text
-// and icons use `fg`, chosen for at least 4.5:1 contrast against `bar`.
+// The one sticky palette: title-bar colours of the main sticky and of every note, named after
+// the Sticky Notes colours they stand for. The bar text and icons use `fg`, chosen for at least
+// 4.5:1 contrast against `bar`.
 import type { NoteColor } from "../../types";
 
 export interface NoteSwatch { label: string; bar: string; fg: string }

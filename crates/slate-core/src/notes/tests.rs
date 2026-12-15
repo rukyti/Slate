@@ -314,7 +314,9 @@ fn labels_round_trip() {
 fn create_defaults_and_get() {
     let (mut s, _) = setup();
     let n = s.create_note(None, true).unwrap();
-    assert_eq!(n.color, NoteColor::Purple);
+    // The note colour in Appearance settings.
+    assert_eq!(n.color, NoteColor::Yellow);
+    assert!(n.tasks_open);
     assert!(n.open);
     assert!(!n.archived && n.archived_at.is_none() && !n.always_on_top);
     assert_eq!(
@@ -540,9 +542,6 @@ fn archive_restore_delete_rules() {
     s.save_window_position(&note_label(n.id), &pos).unwrap();
     s.save_window_position("widget", &pos).unwrap();
 
-    // Active notes cannot be deleted.
-    assert_eq!(s.delete_note(n.id).unwrap_err().code(), "invalid");
-
     advance(&clock, 3);
     let a = s.archive_note(n.id).unwrap();
     assert!(a.archived && !a.open);
@@ -620,7 +619,95 @@ fn note_text_to_task_creates_one_off_task() {
 fn fresh_database_is_current_version() {
     let (s, _) = setup();
     assert_eq!(s.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
-    assert_eq!(CURRENT_SCHEMA_VERSION, 4);
+    assert_eq!(CURRENT_SCHEMA_VERSION, 6);
+}
+
+#[test]
+fn task_section_state_is_kept_per_note() {
+    let (mut s, clock) = setup();
+    let n = s.create_note(None, true).unwrap();
+    assert!(n.tasks_open);
+    advance(&clock, 1);
+    let c = s.set_note_tasks_open(n.id, false).unwrap();
+    assert!(!c.tasks_open);
+    // View state, not an edit.
+    assert_eq!(c.updated_at, n.updated_at);
+    assert!(!s.get_note(n.id).unwrap().tasks_open);
+    assert!(s.set_note_tasks_open(n.id, true).unwrap().tasks_open);
+    assert_eq!(
+        s.set_note_tasks_open(99, true).unwrap_err().code(),
+        "not_found"
+    );
+}
+
+#[test]
+fn new_notes_take_the_colour_from_settings() {
+    let (mut s, _) = setup();
+    assert_eq!(s.create_note(None, true).unwrap().color, NoteColor::Yellow);
+    let mut st = s.settings().clone();
+    st.appearance.note_color = NoteColor::Green;
+    s.save_settings(st).unwrap();
+    assert_eq!(s.create_note(None, true).unwrap().color, NoteColor::Green);
+    assert_eq!(
+        s.create_note(Some(NoteColor::Pink), true).unwrap().color,
+        NoteColor::Pink
+    );
+}
+
+#[test]
+fn widget_text_note_is_created_on_first_save() {
+    let (mut s, _) = setup();
+    assert!(s.widget_note().unwrap().is_none());
+    // Nothing written yet: nothing is created.
+    assert_eq!(s.save_widget_note("").unwrap_err().code(), "invalid");
+    assert!(s.list_notes(&NoteQuery::default()).unwrap().is_empty());
+
+    let (n, changed, created) = s.save_widget_note("<div>Pack bag</div>").unwrap();
+    assert!(changed && created);
+    assert!(!n.open);
+    assert_eq!(n.content_text, "Pack bag");
+    assert_eq!(s.settings().widget.note_id, Some(n.id));
+    assert_eq!(s.widget_note().unwrap().unwrap().id, n.id);
+
+    let (m, changed, created) = s
+        .save_widget_note("<div>Pack bag</div><div>Charger</div>")
+        .unwrap();
+    assert!(changed && !created);
+    assert_eq!(m.id, n.id);
+    let (_, changed, _) = s
+        .save_widget_note("<div>Pack bag</div><div>Charger</div>")
+        .unwrap();
+    assert!(!changed);
+    // Clearing the text keeps the note.
+    assert_eq!(s.save_widget_note("").unwrap().0.content_html, "");
+
+    // Archived from the library: the sticky starts a new note next time.
+    s.archive_note(n.id).unwrap();
+    assert!(s.widget_note().unwrap().is_none());
+    let (fresh, _, created) = s.save_widget_note("<div>New</div>").unwrap();
+    assert!(created && fresh.id != n.id);
+    assert_eq!(s.settings().widget.note_id, Some(fresh.id));
+}
+
+#[test]
+fn migrates_v4_notes_to_task_sections() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("slate.sqlite3");
+    let clock = Arc::new(FixedClock::new(at(10, 0)));
+    let id = {
+        let mut s = Store::open_with_clock(&path, clock.clone()).unwrap();
+        let n = s.create_note(None, true).unwrap();
+        s.conn()
+            .execute_batch(
+                "ALTER TABLE notes DROP COLUMN tasks_open; DROP TABLE schedule_events; DELETE FROM schema_migrations WHERE version >= 5; PRAGMA user_version = 4;",
+            )
+            .unwrap();
+        n.id
+    };
+    let mut s = Store::open_with_clock(&path, clock).unwrap();
+    assert_eq!(s.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+    assert!(s.get_note(id).unwrap().tasks_open);
+    assert!(!s.set_note_tasks_open(id, false).unwrap().tasks_open);
 }
 
 #[test]
@@ -638,7 +725,7 @@ fn migrates_v2_database_to_notes() {
         // Turn the file back into a v2 database.
         s.conn()
             .execute_batch(
-                "DROP TABLE notes; ALTER TABLE template_blocks DROP COLUMN color; ALTER TABLE week_blocks DROP COLUMN color; DELETE FROM schema_migrations WHERE version >= 3; PRAGMA user_version = 2;",
+                "DROP TABLE schedule_events; DROP TABLE notes; ALTER TABLE template_blocks DROP COLUMN color; ALTER TABLE week_blocks DROP COLUMN color; DELETE FROM schema_migrations WHERE version >= 3; PRAGMA user_version = 2;",
             )
             .unwrap();
         t.id
@@ -659,4 +746,12 @@ fn migrates_v2_database_to_notes() {
         )
         .unwrap();
     assert_eq!(applied, 1);
+}
+
+#[test]
+fn active_notes_can_be_deleted() {
+    let (mut s, _) = setup();
+    let n = s.create_note(None, true).unwrap();
+    s.delete_note(n.id).unwrap();
+    assert_eq!(s.get_note(n.id).unwrap_err().code(), "not_found");
 }

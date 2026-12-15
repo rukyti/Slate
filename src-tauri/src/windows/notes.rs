@@ -367,7 +367,7 @@ pub fn archive_note(app: &AppHandle, id: i64) -> CmdResult<Note> {
 
 pub fn delete_note(app: &AppHandle, id: i64) -> CmdResult<()> {
     app.state::<AppState>().write(|s| s.delete_note(id))?;
-    // Archived notes have no window; destroy defensively without saving geometry.
+    // The note is gone, so its geometry isn't worth saving.
     destroy_note_window(app, id, false)?;
     events::changed(app, SCOPES);
     Ok(())

@@ -1,5 +1,5 @@
 // Human-readable labels for task/occurrence fields shared across master-window views.
-import type { Frequency, OccurrenceState, Outcome, Priority, ScheduleSpec, Section, StatusFilter } from "../../types";
+import type { Frequency, OccurrenceState, Outcome, Priority, ScheduleSpec, Section } from "../../types";
 import { formatDate } from "../../utils/format";
 
 export const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -15,9 +15,6 @@ export const STATE_LABEL: Record<OccurrenceState, string> = {
 };
 export const OUTCOME_LABEL: Record<Outcome, string> = {
   pending: "Pending", completed: "Completed", skipped: "Skipped", missed: "Missed", cancelled: "Cancelled",
-};
-export const STATUS_VIEW_TITLE: Record<StatusFilter, string> = {
-  pending: "Pending", overdue: "Overdue", completed: "Completed", missed: "Missed", delayed: "Delayed", skipped: "Skipped",
 };
 
 /** Weekday names from a bitmask (bit0 = Monday). */

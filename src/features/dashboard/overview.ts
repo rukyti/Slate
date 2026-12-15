@@ -1,6 +1,6 @@
 // Overview helpers: range keys, the pixel date-range caption, stat explanations, activity
-// phrasing (task detail panel) and daily-completion chart buckets.
-import type { ActivityEvent, DayStat, RangePreset, StatsRange } from "../../types";
+// phrasing (task detail panel), daily-completion chart buckets and the "Coming up" days.
+import type { ActivityEvent, DayStat, Occurrence, RangePreset, ScheduleBlock, StatsRange, WidgetView } from "../../types";
 import { formatDate, formatDateTime, formatTime, parseDate, toDateString } from "../../utils/format";
 import { OUTCOME_LABEL, PRIORITY_LABEL } from "../history/labels";
 import type { Outcome, Priority } from "../../types";
@@ -207,4 +207,57 @@ export function describeBucket(b: Bucket): string {
   if (b.skipped) parts.push(`${b.skipped} skipped`);
   if (b.pending) parts.push(`${b.pending} open`);
   return `${b.title}: ${parts.join(", ")}${b.provisional ? " (so far)" : ""}`;
+}
+
+export interface UpcomingDay {
+  date: string;
+  label: string;
+  tasks: Occurrence[];
+  blocks: ScheduleBlock[];
+}
+
+const OPEN_STATES = new Set(["pending", "overdue", "delayed"]);
+
+/** The day a task is due. Without a due time the deadline is the next day's reset (e.g. 04:00),
+ *  so the day before it counts; never earlier than the last day of its period (periodEnd is
+ *  exclusive). */
+function dueDay(o: Occurrence): string {
+  const at = toDateString(new Date(o.effectiveDeadlineUtc));
+  if (o.hasDueTime) return at;
+  const before = addDays(at, -1);
+  const last = addDays(o.periodEnd, -1);
+  return before > last ? before : last;
+}
+
+/**
+ * The next `count` days starting today: open tasks placed on the local day of their deadline
+ * (anything overdue lands on today), and schedule blocks on their own date. Tasks due after
+ * the last day are counted in `later`.
+ */
+export function upcomingDays(view: WidgetView, blocks: ScheduleBlock[], today: string, count = 7): { days: UpcomingDay[]; later: number } {
+  const days: UpcomingDay[] = [];
+  for (let i = 0; i < count; i++) {
+    const date = addDays(today, i);
+    const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : formatDate(date, { weekday: true });
+    days.push({ date, label, tasks: [], blocks: [] });
+  }
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const seen = new Set<number>();
+  let later = 0;
+  for (const sec of view.sections) {
+    for (const o of [...sec.overdue, ...sec.items]) {
+      if (seen.has(o.id) || !OPEN_STATES.has(o.state)) continue;
+      seen.add(o.id);
+      const due = dueDay(o);
+      const day = due < today ? days[0] : byDate.get(due);
+      if (day) day.tasks.push(o);
+      else later++;
+    }
+  }
+  for (const b of blocks) byDate.get(b.date)?.blocks.push(b);
+  for (const d of days) {
+    d.tasks.sort((a, b) => a.effectiveDeadlineUtc.localeCompare(b.effectiveDeadlineUtc));
+    d.blocks.sort((a, b) => a.start.localeCompare(b.start));
+  }
+  return { days, later };
 }

@@ -82,12 +82,4 @@
 /* data-texture (off / subtle / full) no longer changes anything. */
 
 /* Reusable primitives */
-.lcd-screen { background: var(--scr); color: var(--ink); }
 .lcd-dot { font-family: var(--lcd-dot); font-weight: 400; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-.lcd-key {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  background: var(--field); color: var(--ink); border: 1px solid var(--field-line); border-radius: 2px;
-  font: 700 11.5px var(--lcd-font); padding: 0 8px; min-height: 22px;
-}
-.lcd-key:hover { background: var(--scr-3); }
-.lcd-key.on, .lcd-key[aria-pressed="true"] { background: var(--ink); color: var(--ink-inv); border-color: var(--ink); }

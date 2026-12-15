@@ -126,7 +126,7 @@ fn build(app: &AppHandle) -> tauri::Result<TrayHandles> {
                     let action = app.state::<AppState>().settings().general.tray_click;
                     let res = match action {
                         TrayClick::Dashboard => win::open_master(app, None),
-                        TrayClick::Widget => win::show_widget(app, true),
+                        TrayClick::Widget => win::show_widget(app, true, true),
                         TrayClick::QuickAdd => win::open_quick_add(app),
                     };
                     if let Err(e) = res {
@@ -151,7 +151,7 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             ID_OPEN => win::open_master(app, None),
             ID_NEW_NOTE => win::notes::create_note(app, None, true, None).map(|_| ()),
             ID_SHOW_NOTES => win::notes::show_all_notes(app),
-            ID_SHOW => win::show_widget(app, true),
+            ID_SHOW => win::show_widget(app, true, true),
             ID_HIDE => win::hide_widget(app, true),
             ID_SETTINGS => win::open_master(app, Some("settings")),
             ID_LOCK => toggle_lock(app),
