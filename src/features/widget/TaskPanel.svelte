@@ -13,7 +13,7 @@
   import { api, ApiError, onChange } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
   import { formatBlockOn, formatLongDate, formatTime, parseDate, setFormatPrefs } from "../../utils/format";
-  import { toast } from "../../components/toast.svelte";
+  import { toast } from "../../components/toasts.svelte";
   import { showMenu } from "../../components/menu/menu.svelte";
   import TaskEditor from "../tasks/TaskEditor.svelte";
   import { PRIORITY_LABELS } from "../tasks/editorModel";

@@ -16,7 +16,7 @@
   import { settings } from "../../stores/settings.svelte";
   import { setFormatPrefs } from "../../utils/format";
   import Toast from "../../components/Toast.svelte";
-  import { toast } from "../../components/toast.svelte";
+  import { toast } from "../../components/toasts.svelte";
   import PopupMenu from "../../components/menu/PopupMenu.svelte";
   import LineIcon from "../../components/LineIcon.svelte";
   import TaskPanel from "../widget/TaskPanel.svelte";

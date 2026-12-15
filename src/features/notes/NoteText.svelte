@@ -9,7 +9,7 @@
 <script lang="ts">
   import "../../styles/notes.css";
   import { onMount, untrack } from "svelte";
-  import { toast } from "../../components/toast.svelte";
+  import { toast } from "../../components/toasts.svelte";
   import { sanitizeNoteHtml } from "./sanitize";
   import {
     closestAtCaret, exec, exitEmptyItem, insertPlainText, isEmptyNote, normalizeChecklists, queryState,

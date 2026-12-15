@@ -17,7 +17,7 @@
   import { setFormatPrefs } from "../../utils/format";
   import LineIcon from "../../components/LineIcon.svelte";
   import Toast from "../../components/Toast.svelte";
-  import { toast } from "../../components/toast.svelte";
+  import { toast } from "../../components/toasts.svelte";
   import PopupMenu from "../../components/menu/PopupMenu.svelte";
   import { showMenu, type MenuEntry } from "../../components/menu/menu.svelte";
   import NoteText from "../notes/NoteText.svelte";

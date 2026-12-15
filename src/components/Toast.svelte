@@ -1,6 +1,6 @@
 <!-- Renders the single toast from toast.svelte.ts. Hover/focus pauses expiry. -->
 <script lang="ts">
-  import { toast } from "./toast.svelte";
+  import { toast } from "./toasts.svelte";
 
   const t = $derived(toast.current);
 </script>

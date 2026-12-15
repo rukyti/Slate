@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import type { ChangeEvent, Note, NoteColor, Section } from "../../src/types";
-import { toast } from "../../src/components/toast.svelte";
+import { toast } from "../../src/components/toasts.svelte";
 import NoteApp from "../../src/features/notes/NoteApp.svelte";
 
 function noteFixture(p: Partial<Note> = {}): Note {

@@ -5,7 +5,7 @@ import type { makeApiMock } from "./widgetFixtures";
 import { settingsFixture, widgetView } from "./widgetFixtures";
 import { ApiError } from "../../src/services/api";
 import { settings } from "../../src/stores/settings.svelte";
-import { toast } from "../../src/components/toast.svelte";
+import { toast } from "../../src/components/toasts.svelte";
 import WidgetApp from "../../src/features/widget/WidgetApp.svelte";
 
 const m = vi.hoisted(() => ({ ref: null as unknown as ReturnType<typeof makeApiMock> }));
