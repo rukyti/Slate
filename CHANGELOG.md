@@ -4,6 +4,27 @@ All notable changes to Slate are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-15
+
+### Added
+
+- One-off events on a date: type "16", "16th", "16 dec" or "tomorrow" in Add event.
+- Every sticky has a task section that folds away; the main sticky has its own note text.
+- Overview "Coming up": today and the next six days with their events and tasks.
+- Settings > Sticky notes: note colour, note style and high contrast.
+- Event colours, Ctrl +/-/0 zoom and other accessibility improvements.
+
+### Changed
+
+- The schedule week fits the window; the dashboard opens at about 80% of the screen.
+- Overnight events carry into the next day. "Add shift" is now "Add event".
+- Notes can be deleted from the dashboard without archiving first.
+- One line-icon set; a dashboard icon for opening the dashboard.
+
+### Fixed
+
+- Alt+Tab, the taskbar and clicks bring the sticky and notes to the front on Windows.
+
 ## [0.1.0] - Unreleased
 
 ### Added

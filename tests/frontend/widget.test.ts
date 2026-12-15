@@ -196,10 +196,10 @@ describe("WidgetApp", () => {
     expect(container.querySelector("header.bar")?.hasAttribute("data-tauri-drag-region")).toBe(true);
   });
 
-  it("the date line shows the weekday, date and done count", async () => {
+  it("the task key reads as the date line: weekday, date and done count", async () => {
     await setup();
-    const line = document.querySelector(".dateline")!;
-    expect(line.textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Saturday 12 \S+ · 1\/3 done$/);
+    const line = document.querySelector(".tasks-toggle time")!.parentElement!;
+    expect(line.textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Tasks: Saturday 12 \S+ · 1\/3 done$/);
   });
 
   it("Minimise minimises the widget; Close hides it", async () => {
@@ -241,7 +241,7 @@ describe("WidgetApp", () => {
   it("the task section is a disclosure: expanded by default, collapsing is saved in settings", async () => {
     const { user } = await setup();
     const toggle = screen.getByRole("button", { name: /^Tasks/ });
-    expect(toggle.textContent?.replace(/\s+/g, " ").trim()).toBe("Tasks · 3 left");
+    expect(toggle.textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Tasks: Saturday 12 \S+ · 1\/3 done$/);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const region = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     expect(region.hidden).toBe(false);

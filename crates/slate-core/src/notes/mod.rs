@@ -149,7 +149,7 @@ impl Store {
         let color = color.unwrap_or(self.settings().appearance.note_color);
         let now = fmt_utc(self.now());
         self.conn.execute(
-            "INSERT INTO notes(color, open, created_at, updated_at) VALUES(?1, ?2, ?3, ?3)",
+            "INSERT INTO notes(color, open, created_at, updated_at, tasks_open) VALUES(?1, ?2, ?3, ?3, 0)",
             params![color.as_str(), open, now],
         )?;
         let id = self.conn.last_insert_rowid();

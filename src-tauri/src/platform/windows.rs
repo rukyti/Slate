@@ -384,7 +384,7 @@ unsafe extern "system" fn win_event(
             }
         }
         EVENT_SYSTEM_MINIMIZESTART if all.iter().any(|e| e.hwnd() == hwnd && e.desktop) => {
-            // A minimise the user asked for (title-bar key / taskbar) is kept.
+            // A minimise from the title-bar key or the taskbar is kept.
             if USER_MINIMIZE.swap(0, Ordering::SeqCst) == hwnd as isize {
                 return;
             }

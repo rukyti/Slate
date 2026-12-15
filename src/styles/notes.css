@@ -89,6 +89,7 @@
 .sn-scroll::-webkit-scrollbar-thumb { background: #555; }
 .sn-scroll::-webkit-scrollbar-track { background: transparent; }
 .sn-editor {
+  position: relative;
   min-height: 100%;
   padding: 8px 12px 10px;
   outline: none;
@@ -102,6 +103,8 @@
 .sn-editor.empty::before {
   content: attr(data-placeholder);
   position: absolute;
+  /* Same inset as the editor's padding: WebKitGTK doesn't place it there on its own. */
+  top: 8px; left: 12px;
   color: var(--sn-fg-3);
   pointer-events: none;
 }

@@ -316,7 +316,7 @@ fn create_defaults_and_get() {
     let n = s.create_note(None, true).unwrap();
     // The note colour in Appearance settings.
     assert_eq!(n.color, NoteColor::Yellow);
-    assert!(n.tasks_open);
+    assert!(!n.tasks_open); // New notes start with their task section folded.
     assert!(n.open);
     assert!(!n.archived && n.archived_at.is_none() && !n.always_on_top);
     assert_eq!(
@@ -626,14 +626,14 @@ fn fresh_database_is_current_version() {
 fn task_section_state_is_kept_per_note() {
     let (mut s, clock) = setup();
     let n = s.create_note(None, true).unwrap();
-    assert!(n.tasks_open);
+    assert!(!n.tasks_open);
     advance(&clock, 1);
-    let c = s.set_note_tasks_open(n.id, false).unwrap();
-    assert!(!c.tasks_open);
+    let c = s.set_note_tasks_open(n.id, true).unwrap();
+    assert!(c.tasks_open);
     // View state, not an edit.
     assert_eq!(c.updated_at, n.updated_at);
-    assert!(!s.get_note(n.id).unwrap().tasks_open);
-    assert!(s.set_note_tasks_open(n.id, true).unwrap().tasks_open);
+    assert!(s.get_note(n.id).unwrap().tasks_open);
+    assert!(!s.set_note_tasks_open(n.id, false).unwrap().tasks_open);
     assert_eq!(
         s.set_note_tasks_open(99, true).unwrap_err().code(),
         "not_found"

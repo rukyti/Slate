@@ -1,7 +1,8 @@
 <!--
   The task section every sticky shows above its text: a disclosure key ("Tasks · 3 left", WAI-ARIA
-  disclosure pattern) over the task list. On the main sticky (`full`) the region also has the date
-  line, progress line, commitments and the Today / Week / Month tabs; note windows show Today only.
+  disclosure pattern) over the task list. On the main sticky (`full`) the key reads as the date line
+  ("Tuesday 15 Dec · 0/1 done") and the region adds the progress line, commitments and the
+  Today / Week / Month tabs; note windows show Today only.
   Owns loading (WidgetView, refreshed on `slate://changed` and window focus), the row actions with
   their undo toasts, inline editing and the add row. The window provides <Toast /> and <PopupMenu />.
   Styles live in styles/widget.css.
@@ -294,8 +295,15 @@
 <div class="tasks" class:open>
   <button type="button" class="tasks-toggle" aria-expanded={open} aria-controls={REGION_ID}
     title={open ? "Hide tasks" : "Show tasks"} onclick={() => ontoggle(!open)}>
-    <span class="tasks-name">Tasks</span>
-    {#if summary}<span class="tasks-left"><span aria-hidden="true">·</span> {summary}</span>{/if}
+    {#if full && readout}
+      <!-- The main sticky's key is its date line: no separate "Tasks" heading. -->
+      <span class="sr-only">Tasks: </span>
+      <time class="tasks-name" datetime={view?.productivityDate} title={readout.full}>{readout.short}</time>
+      {#if showProgress}<span class="tasks-left"><span aria-hidden="true">·</span> <span class="count">{current?.completed ?? 0}/{current?.total ?? 0}</span> done</span>{/if}
+    {:else}
+      <span class="tasks-name">Tasks</span>
+      {#if summary}<span class="tasks-left"><span aria-hidden="true">·</span> {summary}</span>{/if}
+    {/if}
     <LineIcon name={open ? "chevronUp" : "chevronDown"} size={10} />
   </button>
 
@@ -315,13 +323,6 @@
       </div>
     {:else if view && readout}
       {#if full}
-        <div class="dateline" data-tauri-drag-region={drag}>
-          <time class="day" datetime={view.productivityDate} title={readout.full}>{readout.short}</time>
-          {#if showProgress}
-            <span class="sep" aria-hidden="true">·</span>
-            <span class="done" aria-hidden="true"><span class="count">{current?.completed ?? 0}/{current?.total ?? 0}</span> done</span>
-          {/if}
-        </div>
         {#if showProgress}
           <div class="progress" role="progressbar" aria-label="{SECTION_LABELS[tab]} progress"
             aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}

@@ -16,13 +16,14 @@ It runs on **Windows 11** and **Linux**. Linux testing so far has mostly been on
 
 ## What it does
 
-- **Sticky widget** on your desktop showing today's, this week's and this month's tasks.
-- **Dashboard** with stats, history, a calendar, your weekly schedule and settings. One button switches between the sticky and the dashboard.
+- **Sticky widget** on your desktop showing today's, this week's and this month's tasks. The task list folds away, and there's space underneath to jot things down.
+- **Dashboard** with stats, history, a calendar, your weekly schedule and settings. The overview shows what's coming up over the next week. One button switches between the sticky and the dashboard.
 - **Recurring tasks**: daily, weekly or monthly, plus one-off tasks with due dates.
 - **Delay or skip** a task without it counting as missed.
-- **Weekly schedule**: add commitments like work shifts, and Slate warns you if a deadline clashes with one.
+- **Weekly schedule**: add commitments like work shifts, and Slate warns you if a deadline clashes with one. One-off events (an exam, say) can be added by just typing the date, like "16th". Each event can have its own colour.
 - **Quick add** from anywhere with `Ctrl + Alt + N`.
-- **Free-form notes** if you need to jot something down. You open them from the dashboard or the tray.
+- **Extra notes** if you want more than one sticky. Each has today's tasks folded at the top. You open them from the dashboard or the tray, and can archive or delete them from the Notes page.
+- **Appearance**: note colour, note style, high contrast, and zoom with `Ctrl +` / `Ctrl -`.
 - **Backups and export** (JSON / CSV), all local.
 
 ## Download and install

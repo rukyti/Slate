@@ -7,6 +7,7 @@
   Styles live in styles/notes.css.
 -->
 <script lang="ts">
+  import "../../styles/notes.css";
   import { onMount, untrack } from "svelte";
   import { toast } from "../../components/toast.svelte";
   import { sanitizeNoteHtml } from "./sanitize";
