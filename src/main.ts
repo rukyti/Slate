@@ -1,6 +1,7 @@
 // Single bundle, several windows: master, quickadd, the widget and one per sticky note
 // (labelled `note-<id>`). Each window loads only its own feature chunk (dynamic import) so the
 // always-on widget never parses master-window code.
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mount } from "svelte";
 import "./styles/base.css";
@@ -31,7 +32,17 @@ async function boot() {
     mount(Widget, { target });
   }
 }
-boot();
+// Uncaught errors go to Slate's log file; otherwise a broken window fails silently.
+function report(message: string) {
+  void invoke("log_frontend_error", { message }).catch(() => {});
+}
+window.addEventListener("error", (e) => report(`${e.message} (${e.filename?.split("/").pop()}:${e.lineno})`));
+window.addEventListener("unhandledrejection", (e) => {
+  const r = e.reason;
+  report(`unhandled: ${r instanceof Error ? `${r.name}: ${r.message}` : String(r?.code ?? "error")}`);
+});
+
+boot().catch((e) => report(`boot: ${e instanceof Error ? e.message : String(e)}`));
 
 // Block the default WebView context menu and reload shortcuts in production.
 if (!import.meta.env.DEV) {

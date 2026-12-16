@@ -11,7 +11,7 @@ the current platform actually achieved in `widgetLayerEffective`:
 
 | Value | Meaning |
 |---|---|
-| `keep-below-desktop-aware` | Windows only. Bottom of the z-order until switched to (click, Alt+Tab, taskbar), and brought back over the desktop on Show desktop (Win+D). |
+| `keep-below-desktop-aware` | Windows only. An ordinary window that stays where you leave it, and is brought back over the desktop on Show desktop (Win+D). |
 | `keep-below` | The window manager is asked to keep the widget below normal windows. |
 | `keep-below-xwayland` | Keep-below through XWayland on a Wayland session (KDE Plasma, Desktop mode). |
 | `normal-window` | Ordinary non-topmost window. |
@@ -24,7 +24,7 @@ the reasons are below.
 
 | Platform | Desktop mode | Bottom mode | Normal mode | Status |
 |---|---|---|---|---|
-| Windows 11 | keep-below + Show-desktop aware | keep-below | normal window | untested here (type-checked only) |
+| Windows 11 | normal window + Show-desktop aware | keep-below | normal window | untested here (type-checked only) |
 | Windows 10 | same as Windows 11 (same Win32 APIs) | keep-below | normal window | untested here |
 | KDE Plasma 6, X11 | keep-below, sticky, skip taskbar/pager | keep-below, skip taskbar/pager | normal window | X11 hints verified under Xvfb + openbox; not on KWin |
 | KDE Plasma 6, Wayland | keep-below via XWayland (GDK_BACKEND=x11 set at start) | normal window (Wayland) | normal window | untested here |
@@ -59,13 +59,14 @@ What Slate does (`platform/windows.rs`):
     windows (dashboard, quick add, dialogs) leave the layers as they are.
   The widget keeps its taskbar button; notes have none (`ITaskbarList::DeleteTab`, tao's
   `skip_taskbar`) but are ordinary app windows, so both appear in Alt+Tab.
-* **Desktop mode** = Bottom mode plus:
+* **Desktop mode**: an ordinary window, not pinned to the bottom (pinning hid notes as soon
+  as another app was used: behind that app, or behind the desktop itself), plus:
   * `EVENT_SYSTEM_FOREGROUND`: when the desktop (`Progman` or `WorkerW` class) becomes the
     foreground window and no visible, non-minimised, non-cloaked application window overlaps
     the widget (which is the situation after Show desktop / Win+D, or after clicking an empty
     desktop), the widget is made temporarily topmost with `SWP_NOACTIVATE` so it is visible over
     the shown desktop. It never takes focus and, because nothing overlaps it, never obstructs
-    anything. As soon as any other window becomes foreground, it returns to `HWND_BOTTOM`.
+    anything. As soon as any other window becomes foreground, it drops back just under it.
   * `EVENT_SYSTEM_MINIMIZESTART` (own process only): if the system minimises the widget it is
     restored with `SW_SHOWNOACTIVATE`.
   * The hooks are removed when no window needs them any more (mode change, windows closed).
@@ -135,12 +136,12 @@ not transparent). Layering per note:
   Wayland the compositor may ignore it, like keep-below.
 * Otherwise the note gets **the widget's treatment for `settings.widget.desktopMode`**,
   re-applied when the mode changes:
-  * Windows: Bottom/Desktop = `HWND_BOTTOM`, lifted with the widget when Slate is switched
-    to; Desktop mode also registers the note with the same minimise hook as the widget, so each
-    note that nothing else overlaps is raised over the desktop on Show desktop (Win+D) and
-    dropped back to the bottom when another window becomes foreground. The widget and notes
-    share one registry; the foreground hook is installed while any registered window is
-    bottom-pinned, the minimise hook while any is in Desktop mode. Untested here
+  * Windows: Bottom = `HWND_BOTTOM`, lifted with the widget when Slate is switched to.
+    Desktop = an ordinary window registered with the same hooks as the widget, so each note
+    that nothing else overlaps is raised over the desktop on Show desktop (Win+D) and dropped
+    back under the next window that becomes foreground. The widget and notes share one
+    registry; the foreground hook is installed while any registered window is in Bottom or
+    Desktop mode, the minimise hook while any is in Desktop mode. Untested here
     (type-checked only).
   * Linux X11 / XWayland: keep-below + skip taskbar/pager, sticky in Desktop mode (same
     hints as the widget). Native Wayland: ordinary window.

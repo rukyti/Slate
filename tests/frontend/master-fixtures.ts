@@ -9,7 +9,7 @@ export function day(date: string, o: Partial<DayStat> = {}): DayStat {
 }
 
 export const settingsFixture = (): Settings => ({
-  general: { launchOnStartup: false, startWithWidgetVisible: true, minimiseToTray: true, weekStart: 0, dailyResetTime: "04:00", timeFormat: "h24", dateFormat: "ymd", trayClick: "dashboard", closeAction: "hide_to_tray" },
+  general: { launchOnStartup: false, startWithWidgetVisible: true, weekStart: 0, dailyResetTime: "04:00", timeFormat: "h24", dateFormat: "ymd", trayClick: "dashboard", closeAction: "hide_to_tray" },
   appearance: { theme: "light", noteColor: "yellow", noteStyle: "dark", highContrast: "system", fontSize: "medium", widgetOpacity: 1, compact: false, showCompleted: true, showProgress: true, animations: true, lcdTint: "sage", pixelTexture: "subtle" },
   widget: { visible: true, locked: false, rememberDimensions: true, showSectionHeadings: true, collapseEmptySections: false, desktopMode: "desktop", collapsedSections: [], opensOn: "daily", size: "medium", tasksOpen: true, noteId: null },
   tasks: { defaultSection: "daily", defaultPriority: "normal", defaultRecurring: true, missedBehavior: "mark_missed", completedOrdering: "in_place" },

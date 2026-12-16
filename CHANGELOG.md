@@ -4,6 +4,19 @@ All notable changes to Slate are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-16
+
+### Fixed
+
+- Minimising the dashboard no longer makes it disappear; it stays on the taskbar.
+  The "Minimise to tray" setting is gone (closing still sends Slate to the tray).
+- Opening Slate again while it's running brings back what was open instead of also
+  popping up the sticky next to the dashboard.
+- New notes open on top instead of under the dashboard.
+- Notes and the sticky stay on screen when you click another app, instead of dropping out
+  of sight behind everything (Windows, Desktop layer placement).
+- Errors inside a window are written to Slate's log file.
+
 ## [0.1.2] - 2026-12-15
 
 ### Added

@@ -4,7 +4,7 @@ import type { DateFormat } from "./DateFormat";
 import type { TimeFormat } from "./TimeFormat";
 import type { TrayClick } from "./TrayClick";
 
-export type GeneralSettings = { launchOnStartup: boolean, startWithWidgetVisible: boolean, minimiseToTray: boolean, 
+export type GeneralSettings = { launchOnStartup: boolean, startWithWidgetVisible: boolean, 
 /**
  * 0 = Monday ... 6 = Sunday.
  */

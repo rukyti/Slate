@@ -63,18 +63,18 @@ pub fn exit(app: &AppHandle) {
     app.exit(0);
 }
 
-/// Second launch (single instance): act on the forwarded flags. A plain launch shows the
-/// widget and opens the master window, so Slate is reachable even without a tray.
+/// Second launch (single instance): act on the forwarded flags. A plain launch brings Slate
+/// forward as it was: the dashboard if it is open, otherwise the sticky.
 fn on_second_instance(app: &AppHandle, argv: Vec<String>) {
     let flags = cli::parse_argv(&argv);
     log::info!("second launch forwarded ({flags:?})");
     windows::defer(app, move |app| {
         if flags.is_plain() {
-            // The dashboard opened next takes focus.
-            if let Err(e) = windows::show_widget(app, true, false) {
+            if app.get_webview_window(windows::MASTER).is_some() {
+                run_action(app, ShortcutAction::OpenMaster);
+            } else if let Err(e) = windows::show_widget(app, true, true) {
                 log::warn!("show widget failed: {}", e.code);
             }
-            run_action(app, ShortcutAction::OpenMaster);
             return;
         }
         if flags.toggle_widget {
@@ -207,6 +207,7 @@ pub fn run() {
         .on_window_event(windows::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::windows::app_info,
+            commands::windows::log_frontend_error,
             commands::windows::platform_info,
             commands::occurrences::widget_view,
             commands::occurrences::today_progress,

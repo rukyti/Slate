@@ -23,7 +23,7 @@
 
   const OPENS: { value: Section; label: string }[] = [{ value: "daily", label: "Today" }, { value: "weekly", label: "Week" }, { value: "monthly", label: "Month" }];
   const MODES: { v: DesktopMode; l: string; d: string }[] = [
-    { v: "desktop", l: "Desktop layer", d: "Kept behind your windows; falls back automatically." },
+    { v: "desktop", l: "Desktop layer", d: "Stays on your desktop and comes back after Show desktop." },
     { v: "bottom", l: "Keep below", d: "Asks the window manager to keep the widget below other windows." },
     { v: "normal", l: "Normal window", d: "An ordinary window that is never on top." },
   ];

@@ -430,23 +430,10 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         (MASTER, WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
             state.positions.schedule(MASTER)
         }
-        (MASTER, WindowEvent::Resized(_)) => {
-            let minimised = window.is_minimized().unwrap_or(false);
-            if minimised {
-                if state.settings().general.minimise_to_tray && state.tray_available() {
-                    // Release the WebView instead of keeping a minimised window around. The
-                    // widget comes back first, without focus, so Alt+Tab and the taskbar still
-                    // reach Slate.
-                    defer(app, |app| {
-                        restore_sticky(app, false);
-                        if let Some(w) = app.get_webview_window(MASTER) {
-                            let _ = w.destroy();
-                        }
-                    });
-                }
-            } else {
-                state.positions.schedule(MASTER);
-            }
+        // A minimised dashboard stays on the taskbar like any other window (clicking an active
+        // window's taskbar button minimises it, so destroying it here made it vanish).
+        (MASTER, WindowEvent::Resized(_)) if !window.is_minimized().unwrap_or(false) => {
+            state.positions.schedule(MASTER);
         }
         (MASTER, WindowEvent::CloseRequested { .. }) => {
             state.positions.flush_one(app, MASTER);

@@ -60,8 +60,6 @@
         <KeySeg label="Tray icon opens" options={TRAY} value={g.trayClick}
           onchange={(v) => saver.save("trayClick", (x) => { x.general.trayClick = v; })} />
       </SettingRow>
-      <ToggleRow label="Minimise to tray" checked={g.minimiseToTray}
-        error={saver.errors.minimiseToTray} onchange={(v) => saver.save("minimiseToTray", (x) => { x.general.minimiseToTray = v; })} />
     </SettingGroup>
 
     <SettingGroup legend="Keyboard shortcuts">

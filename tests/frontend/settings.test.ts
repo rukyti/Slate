@@ -112,9 +112,6 @@ describe("SettingsView", () => {
     await fireEvent.click(screen.getByRole("switch", { name: "Show completed tasks" }));
     await waitFor(() => expect((m.updateSettings.mock.calls[0][0] as Settings).appearance.showCompleted).toBe(false));
     m.updateSettings.mockClear();
-    await fireEvent.click(screen.getByRole("switch", { name: "Minimise to tray" }));
-    await waitFor(() => expect((m.updateSettings.mock.calls[0][0] as Settings).general.minimiseToTray).toBe(false));
-    m.updateSettings.mockClear();
     await fireEvent.click(screen.getByRole("switch", { name: "Lock position" }));
     await waitFor(() => expect((m.updateSettings.mock.calls[0][0] as Settings).widget.locked).toBe(true));
     m.updateSettings.mockClear();

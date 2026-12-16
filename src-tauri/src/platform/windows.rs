@@ -13,15 +13,17 @@
 //!       every bottom-pinned note are lifted: keep-below is cleared (otherwise tao would push
 //!       the activated window straight back down) and they move to `HWND_TOP` without being
 //!       activated;
-//!     - when another application becomes foreground, they go back to `HWND_BOTTOM`; Slate's
-//!       own unregistered windows (dashboard, quick add, dialogs) leave the layers alone.
-//! * Desktop mode also handles Show desktop, plus `EVENT_SYSTEM_MINIMIZESTART` for our own
-//!   process:
+//!     - when another application becomes foreground, Bottom-mode windows go back to
+//!       `HWND_BOTTOM`; Slate's own unregistered windows (dashboard, quick add, dialogs) leave
+//!       the layers alone.
+//! * Desktop mode is not pinned to the bottom (that hid notes from view as soon as another
+//!   app was used): it is an ordinary window that also handles Show desktop, plus
+//!   `EVENT_SYSTEM_MINIMIZESTART` for our own process:
 //!     - when the desktop (`Progman`/`WorkerW`) becomes the foreground window and no other
 //!       visible, non-minimised application window overlaps the widget (i.e. Show desktop /
 //!       Win+D, or the user clicked an empty desktop), the widget is temporarily made topmost
 //!       with `SWP_NOACTIVATE` so it is visible over the shown desktop;
-//!     - as soon as another application becomes foreground, it returns to `HWND_BOTTOM`;
+//!     - as soon as another application becomes foreground, it drops back just under it;
 //!     - if the system minimises the widget, it is restored with `SW_SHOWNOACTIVATE`.
 //!
 //!   Being topmost while nothing else overlaps it never obstructs anything.
@@ -44,10 +46,11 @@ use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    SetWindowPos, ShowWindowAsync, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZESTART,
-    GWL_EXSTYLE, HWND_TOP, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
-    WINEVENT_OUTOFCONTEXT, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+    IsIconic, IsWindowVisible, SetWindowPos, ShowWindowAsync, EVENT_SYSTEM_FOREGROUND,
+    EVENT_SYSTEM_MINIMIZESTART, GWL_EXSTYLE, HWND_TOP, OBJID_WINDOW, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
 /// One layered window (the widget or a sticky note).
@@ -56,7 +59,7 @@ struct Entry {
     label: String,
     window: WebviewWindow,
     hwnd: isize,
-    /// Kept at the bottom of the z-order (Bottom/Desktop mode).
+    /// Bottom or Desktop mode (Bottom mode alone is pinned to the bottom of the z-order).
     bottom: bool,
     /// Desktop mode: raised over the shown desktop by the foreground hook.
     desktop: bool,
@@ -156,9 +159,21 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
         let _ = w.set_always_on_top(true);
     } else {
         let _ = w.set_always_on_top(false);
-        let _ = w.set_always_on_bottom(bottom);
+        // Desktop mode stays an ordinary window: forcing it to HWND_BOTTOM hid it from view
+        // (behind other apps, or behind the desktop itself) as soon as another app was used.
+        let _ = w.set_always_on_bottom(bottom && !desktop);
     }
     sync_hooks();
+    // A window opened with focus (a new note, switching back from the dashboard) became the
+    // foreground window before it was registered here, so the hook didn't lift it: do it now.
+    // SAFETY: GetForegroundWindow has no preconditions.
+    if bottom && unsafe { GetForegroundWindow() } as isize == hwnd {
+        // Clone out first: `lift` takes the registry lock again.
+        let entry = entries().iter().find(|e| e.hwnd == hwnd).cloned();
+        if let Some(e) = entry {
+            lift(&e);
+        }
+    }
 }
 
 /// A layered window was destroyed (called on the main thread from the window event).
@@ -233,11 +248,30 @@ fn lift(e: &Entry) {
     set_state(&e.label, false, true);
 }
 
-fn sink(e: &Entry) {
+/// Another app became foreground (`fg`). Keep-below windows go back down; Desktop-mode windows
+/// only drop the topmost flag from Show desktop and settle just under `fg`, where they stay.
+fn sink(e: &Entry, fg: HWND) {
     if e.raised {
         let _ = e.window.set_always_on_top(false);
+        // Placing under a topmost window would make ours topmost too.
+        // SAFETY: style query and z-order change on valid window handles.
+        unsafe {
+            if e.desktop && get_long(fg, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST == 0 {
+                SetWindowPos(
+                    e.hwnd(),
+                    fg,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                );
+            }
+        }
     }
-    let _ = e.window.set_always_on_bottom(true);
+    if !e.desktop {
+        let _ = e.window.set_always_on_bottom(true);
+    }
     set_state(&e.label, false, false);
 }
 
@@ -379,7 +413,7 @@ unsafe extern "system" fn win_event(
                 }
             } else if !is_own_process(hwnd) {
                 for e in all.iter().filter(|e| e.raised || e.lifted) {
-                    sink(e);
+                    sink(e, hwnd);
                 }
             }
         }

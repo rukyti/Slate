@@ -552,7 +552,6 @@ pub struct TodayProgress {
 pub struct GeneralSettings {
     pub launch_on_startup: bool,
     pub start_with_widget_visible: bool,
-    pub minimise_to_tray: bool,
     /// 0 = Monday ... 6 = Sunday.
     pub week_start: u8,
     /// "HH:MM"
@@ -669,7 +668,6 @@ impl Default for GeneralSettings {
         Self {
             launch_on_startup: false,
             start_with_widget_visible: true,
-            minimise_to_tray: true,
             week_start: 0,
             daily_reset_time: "00:00".into(),
             time_format: TimeFormat::System,

@@ -42,6 +42,14 @@ pub fn exit_app(app: AppHandle) -> CmdResult<()> {
     Ok(())
 }
 
+/// An uncaught error from a window's script, so a frozen or blank window leaves a trace in the
+/// log. Only the message and where it happened are sent, capped in length.
+#[tauri::command]
+pub fn log_frontend_error(window: tauri::WebviewWindow, message: String) {
+    let msg: String = message.chars().take(400).collect();
+    log::error!("[{}] {msg}", window.label());
+}
+
 #[tauri::command(async)]
 pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<AppInfo> {
     let p = &state.paths;
