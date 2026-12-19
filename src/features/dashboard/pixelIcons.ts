@@ -1,4 +1,4 @@
-// 7x7 pixel icons for the dashboard (Slate Retro design), drawn at 2x. Each entry is an SVG
+// 7x7 pixel icons for the dashboard, drawn at 2x. Each entry is an SVG
 // path in a 7-unit grid (the logo uses 9). Status icons match the history patterns.
 export const PIXEL_ICONS = {
   logo: "M0 0h9v2h-9zM0 2h1v6h-1zM8 2h1v5h-1zM2 3h1v1h-1zM4 3h3v1h-3zM2 5h1v1h-1zM4 5h2v1h-2zM7 6h1v1h-1zM6 7h2v1h-2zM0 8h7v1h-7z",

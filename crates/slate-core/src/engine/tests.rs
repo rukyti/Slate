@@ -461,6 +461,40 @@ fn edit_this_occurrence_only() {
 }
 
 #[test]
+fn edit_due_time_after_delay_keeps_delayed_day() {
+    let (mut s, _c) = setup(at(2026, 12, 12, 10, 0));
+    let t = daily(&mut s, "Base");
+    let id = occs(&s, t.id)[0].id;
+    s.delay_occurrence(id, DelayChoice::Tomorrow, None).unwrap();
+    let mut u = update(t.id, EditScope::ThisOccurrence);
+    u.occurrence_id = Some(id);
+    let mut sp = spec(Frequency::Daily);
+    sp.due_time = Some("15:00".into());
+    u.schedule = Some(sp);
+    s.update_task(u).unwrap();
+    let occ = s.get_occurrence(id).unwrap();
+    assert_eq!(occ.effective_deadline_utc, at(2026, 12, 13, 15, 0));
+}
+
+#[test]
+fn reopening_an_ended_occurrence_keeps_it_pending() {
+    let (mut s, c) = setup(at(2026, 12, 12, 10, 0));
+    let t = daily(&mut s, "a");
+    let id = occs(&s, t.id)[0].id;
+    s.complete_occurrence(id).unwrap();
+    c.set(at(2026, 12, 14, 9, 0));
+    s.reconcile().unwrap();
+    let o = s.uncomplete_occurrence(id).unwrap();
+    assert_eq!(o.actionable_until_utc, at(2026, 12, 15, 0, 0));
+    s.reconcile().unwrap();
+    assert_eq!(s.get_occurrence(id).unwrap().outcome, Outcome::Pending);
+    s.correct_occurrence(id, Outcome::Missed).unwrap();
+    s.correct_occurrence(id, Outcome::Pending).unwrap();
+    s.reconcile().unwrap();
+    assert_eq!(s.get_occurrence(id).unwrap().outcome, Outcome::Pending);
+}
+
+#[test]
 fn schedule_change_replaces_untouched_future_occurrences() {
     let (mut s, c) = setup(at(2026, 12, 12, 10, 0));
     let t = daily(&mut s, "a");
@@ -812,7 +846,7 @@ fn correct_history() {
     assert_eq!(s.reconcile().unwrap().missed, 0);
 }
 
-// ---------------------------------------------------------------- robustness
+// ---------------------------------------------------------------- edge cases
 
 #[test]
 fn clock_moved_backwards() {
@@ -1212,6 +1246,14 @@ fn notifications_dedup_and_quiet_hours() {
     );
     s.record_notification(&n[0]).unwrap();
     assert!(s.due_notifications().unwrap().is_empty());
+    // delayed and overdue again: alerts again
+    s.delay_occurrence(o.id, DelayChoice::OneHour, None)
+        .unwrap();
+    c.set(at(2026, 12, 13, 0, 40));
+    let n = s.due_notifications().unwrap();
+    assert!(n
+        .iter()
+        .any(|x| x.kind == "overdue" && x.occurrence_id == Some(o.id)));
 }
 
 #[test]
@@ -1275,4 +1317,20 @@ fn daily_summary_once_per_day() {
         .unwrap()
         .iter()
         .all(|n| n.kind != "daily_summary"));
+}
+
+#[test]
+fn unreadable_settings_are_kept_aside() {
+    let (mut s, _c) = setup(at(2026, 12, 12, 10, 0));
+    s.conn
+        .execute(
+            "INSERT OR REPLACE INTO settings(key, value) VALUES('app', '{broken')",
+            [],
+        )
+        .unwrap();
+    s.reload().unwrap();
+    assert_eq!(
+        s.meta_get("settings_unreadable").unwrap().as_deref(),
+        Some("{broken")
+    );
 }

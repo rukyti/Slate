@@ -1,10 +1,5 @@
-//! Window geometry: validation of saved positions against the current monitors, default
-//! placement, and debounced persistence.
-//!
-//! Positions are stored in physical pixels together with the monitor name and scale factor.
-//! On restore the saved rectangle must still be reachable on a connected monitor (enough of
-//! the top edge visible to grab and drag); otherwise the default placement is used, which
-//! handles a removed monitor or a changed layout.
+//! Window geometry: validate saved positions against current monitors, default placement,
+//! debounced saving. A saved rect is only reused if its top edge is still grabbable.
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};

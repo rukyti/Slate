@@ -1,11 +1,5 @@
-//! Pure recurrence rules: which occurrences a schedule produces in a date range,
-//! and their deadlines. No database access (unit-testable).
-//!
-//! Semantics are documented in `docs/RECURRENCE.md`. In short:
-//! - every occurrence has a *period* (the productivity day, week or calendar month it belongs to),
-//!   a *scheduled date* inside that period and an *original deadline*;
-//! - it stays actionable at least until its period ends, and at least until the end of the
-//!   productivity day that contains its deadline.
+//! Pure recurrence rules: which occurrences a schedule produces in a range, and their
+//! deadlines. See docs/RECURRENCE.md.
 use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, Utc};
 
 use crate::error::{CoreError, CoreResult};

@@ -1,11 +1,6 @@
-//! Personal weekly schedule (commitments like work shifts), reusable templates and
-//! deadline-conflict detection. Design notes: `docs/SCHEDULE.md`.
-//!
-//! Weeks are keyed by their ISO Monday. A week with a `schedule_weeks` row uses its own
-//! blocks (source `template` while it is an unedited copy of a template, `custom` otherwise);
-//! any other week uses the default template (`default`) or has no commitments (`empty`).
-//! Commitments are calendar-based: "Fri 07:00-15:00" is 07:00 local on that Friday, whatever
-//! the productivity-day reset time.
+//! Weekly schedule (work shifts etc.), templates and deadline-conflict detection.
+//! Weeks are keyed by ISO Monday; weeks without their own row use the default template.
+//! Blocks are calendar-based and ignore the productivity-day reset time.
 mod conflicts;
 mod plan;
 #[cfg(test)]

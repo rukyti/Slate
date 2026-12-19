@@ -619,7 +619,7 @@ fn note_text_to_task_creates_one_off_task() {
 fn fresh_database_is_current_version() {
     let (s, _) = setup();
     assert_eq!(s.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
-    assert_eq!(CURRENT_SCHEMA_VERSION, 6);
+    assert_eq!(CURRENT_SCHEMA_VERSION, 7);
 }
 
 #[test]
@@ -725,7 +725,7 @@ fn migrates_v4_notes_to_task_sections() {
         let n = s.create_note(None, true).unwrap();
         s.conn()
             .execute_batch(
-                "ALTER TABLE notes DROP COLUMN tasks_open; DROP TABLE schedule_events; DELETE FROM schema_migrations WHERE version >= 5; PRAGMA user_version = 4;",
+                "DROP INDEX idx_occ_resolved; ALTER TABLE notes DROP COLUMN tasks_open; DROP TABLE schedule_events; DELETE FROM schema_migrations WHERE version >= 5; PRAGMA user_version = 4;",
             )
             .unwrap();
         n.id
@@ -751,7 +751,7 @@ fn migrates_v2_database_to_notes() {
         // Turn the file back into a v2 database.
         s.conn()
             .execute_batch(
-                "DROP TABLE schedule_events; DROP TABLE notes; ALTER TABLE template_blocks DROP COLUMN color; ALTER TABLE week_blocks DROP COLUMN color; DELETE FROM schema_migrations WHERE version >= 3; PRAGMA user_version = 2;",
+                "DROP INDEX idx_occ_resolved; DROP TABLE schedule_events; DROP TABLE notes; ALTER TABLE template_blocks DROP COLUMN color; ALTER TABLE week_blocks DROP COLUMN color; DELETE FROM schema_migrations WHERE version >= 3; PRAGMA user_version = 2;",
             )
             .unwrap();
         t.id

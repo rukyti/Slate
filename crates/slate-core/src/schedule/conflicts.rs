@@ -1,15 +1,6 @@
-//! Deadline-vs-commitment conflict rules (pure, no database access).
-//!
-//! For a deadline at instant `d` (local calendar date + due time):
-//! - `Overlaps`: a commitment covers `d` (start <= d < end), including an overnight block
-//!   that started the previous evening;
-//! - `Tight`: a commitment does not cover `d` but takes up part of the hour before it
-//!   (e.g. a shift ending at 07:30 for an 08:00 deadline) or starts within the hour after it
-//!   (due 08:30, work at 09:00: the task has to be finished before leaving);
-//! - `SameDay`: any other commitment starting on the due date.
-//!
-//! For a date-only deadline every commitment starting on that date is `SameDay`.
-//! Messages never contain task text.
+//! Deadline vs commitment conflicts (pure, no DB).
+//! Overlaps: a block covers the deadline. Tight: a block touches the hour before or starts in
+//! the hour after. SameDay: anything else starting that day. Messages never include task text.
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 
 use crate::models::{Conflict, ConflictKind, ScheduleBlock};

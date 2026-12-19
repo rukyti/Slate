@@ -225,7 +225,8 @@ impl Store {
                             "only pending occurrences can change deadline".into(),
                         ));
                     }
-                    let new_deadline = env.ctx.at_time(occ.deadline_day, t);
+                    let day = deadline_day_of(&env.ctx, occ.effective_deadline);
+                    let new_deadline = env.ctx.at_time(day, t);
                     let au = occ
                         .actionable_until
                         .max(env.ctx.day_end(deadline_day_of(&env.ctx, new_deadline)));

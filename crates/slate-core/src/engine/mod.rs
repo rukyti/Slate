@@ -7,7 +7,7 @@ mod reconcile;
 pub mod recurrence;
 pub mod rows;
 mod tasks;
-mod widget;
+pub(crate) mod widget;
 
 pub use notify::PendingNotification;
 pub use reconcile::ReconcileReport;

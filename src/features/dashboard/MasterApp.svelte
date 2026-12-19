@@ -1,10 +1,6 @@
 <!--
-  Master window shell (Slate Retro, simpler pass): the window is undecorated, so the thin
-  sage title bar is the drag region (double-click toggles maximise) and carries the logo,
-  the theme key, then (after a gap) the "Switch to sticky view" key immediately left of
-  minimise / maximise / close.
-  Below it: the sidebar (New task, search, navigation), the current view and the task
-  detail panel. Shows the recovery screen instead when the database could not be opened.
+  Master window shell: custom title bar (drag region), sidebar, current view, detail panel.
+  Shows the recovery screen if the database couldn't be opened.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -118,7 +114,6 @@
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
     root.dataset.lcd = a?.lcdTint ?? "sage";
-    root.dataset.texture = a?.pixelTexture ?? "subtle";
     root.dataset.fontSize = a?.fontSize ?? "medium";
     root.dataset.animations = settings.value?.appearance.animations === false ? "off" : "on";
     applyContrast(a?.highContrast, systemMore, root);

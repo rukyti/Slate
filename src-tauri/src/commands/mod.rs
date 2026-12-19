@@ -1,9 +1,5 @@
-//! Tauri commands. `src/services/api.ts` is the contract: one command per function, same
-//! snake_case name, camelCase argument names (Tauri's default mapping). All input is
-//! validated here or in slate-core; errors are `{code, message}` (`ErrorPayload`).
-//!
-//! Store-backed commands use `#[tauri::command(async)]` so they run on Tauri's thread pool
-//! instead of the main (UI) thread.
+//! Tauri commands, one per function in `src/services/api.ts`. Errors are `ErrorPayload`.
+//! Store-backed commands are `async` so they run off the main thread.
 pub mod data;
 pub mod notes;
 pub mod occurrences;

@@ -1,8 +1,5 @@
-//! Keeps the OS sign-in registration in sync with `settings.general.launch_on_startup`.
-//! Windows: HKCU\Software\Microsoft\Windows\CurrentVersion\Run (per-user, no admin).
-//! Linux: ~/.config/autostart/<name>.desktop (XDG autostart; the AppImage path is used when
-//! running from an AppImage). Both launch with `--autostart` (widget + tray, no master, no
-//! focus stealing).
+//! Keeps the OS login entry in sync with `launch_on_startup`: HKCU Run key on Windows,
+//! XDG autostart .desktop on Linux. Both launch with `--autostart`.
 use tauri::AppHandle;
 use tauri_plugin_autostart::ManagerExt;
 

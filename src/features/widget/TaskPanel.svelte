@@ -1,11 +1,7 @@
 <!--
-  The task section every sticky shows above its text: a disclosure key ("Tasks · 3 left", WAI-ARIA
-  disclosure pattern) over the task list. On the main sticky (`full`) the key reads as the date line
-  ("Tuesday 15 Dec · 0/1 done") and the region adds the progress line, commitments and the
-  Today / Week / Month tabs; note windows show Today only.
-  Owns loading (WidgetView, refreshed on `slate://changed` and window focus), the row actions with
-  their undo toasts, inline editing and the add row. The window provides <Toast /> and <PopupMenu />.
-  Styles live in styles/widget.css.
+  Task section shown above the text on every sticky: a disclosure key over the task list.
+  The main sticky (`full`) adds progress, commitments and Today / Week / Month tabs.
+  The window provides <Toast /> and <PopupMenu />.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -53,15 +49,19 @@
   const pct = $derived(sectionPercent(current));
   const summary = $derived(leftLabel(current));
 
+  const fmt = $derived(s ? { time: s.general.timeFormat, date: s.general.dateFormat } : null);
+  // Format prefs are module state: set them before anything below re-renders.
+  $effect.pre(() => { if (fmt) setFormatPrefs(fmt); });
+
   const readout = $derived.by(() => {
     if (!view) return null;
-    if (s) setFormatPrefs({ time: s.general.timeFormat, date: s.general.dateFormat });
+    void fmt;
     const d = parseDate(view.productivityDate);
     return { short: dayLine(d, s?.general.dateFormat ?? "system"), full: formatLongDate(view.productivityDate) };
   });
 
   const commitmentsLine = $derived.by(() => {
-    if (s) setFormatPrefs({ time: s.general.timeFormat, date: s.general.dateFormat });
+    void fmt;
     const day = view?.productivityDate ?? "";
     return (view?.commitmentsToday ?? []).map((b) => formatBlockOn(b, day)).join(" · ");
   });
@@ -129,7 +129,12 @@
   }
 
   // ---- actions --------------------------------------------------------------------------------
+  // Occurrences whose complete/uncomplete is still in flight; further clicks are ignored.
+  const toggling = new Set<number>();
+
   async function toggle(o: Occurrence) {
+    if (toggling.has(o.id)) return;
+    toggling.add(o.id);
     const wasDone = o.state === "completed";
     const sec = sectionOf(o.id);
     const before = { state: o.state, outcome: o.outcome, completedUtc: o.completedUtc };
@@ -148,6 +153,8 @@
     } catch (e) {
       patchOcc(o.id, before);
       await fail(e);
+    } finally {
+      toggling.delete(o.id);
     }
   }
 

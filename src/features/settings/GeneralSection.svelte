@@ -1,7 +1,5 @@
 <!--
-  Settings, main groups in two columns. Top: Startup, System tray, Keyboard shortcuts |
-  Appearance, Sticky notes, Widget. Below: Tasks, Notifications | Widget details,
-  Date & time.
+  Main settings groups, laid out in two columns.
 -->
 <script lang="ts">
   import type { CloseAction, DateFormat, Settings, TimeFormat, TrayClick } from "../../types";

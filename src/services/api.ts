@@ -1,13 +1,13 @@
-// Typed wrappers for every Tauri command. This file IS the frontend/backend contract:
-// each function maps 1:1 to a `#[tauri::command]` in src-tauri/src/commands with the same
-// snake_case name and camelCase argument names. Rust validates all input.
+// Typed wrappers for the Tauri commands the frontend uses. Each one maps to a
+// `#[tauri::command]` in src-tauri/src/commands with the same snake_case name and
+// camelCase argument names. Rust validates all input.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
-  ActivityEvent, AppInfo, BackupInfo, CalendarMonth, Category, ChangeEvent, DayDetail, DelayChoice,
+  AppInfo, BackupInfo, CalendarMonth, Category, ChangeEvent, DayDetail, DelayChoice,
   ExportResult, Heatmap, ImportReport, LibraryQuery, NewTask, Occurrence, Outcome, OverviewStats, Page,
   PlatformInfo, Priority, Section, Settings, ShortcutAction, ShortcutStatus, StatsRange, Task, TaskDetail,
-  TaskListQuery, TaskUpdate, TodayProgress, WidgetView, ErrorPayload,
+  TaskListQuery, TaskUpdate, WidgetView, ErrorPayload,
   BlockInput, Conflict, EventColor, ScheduleBlock, ScheduleTemplate, WeekAgenda, WeekSchedule,
   Note, NoteColor, NoteQuery,
 } from "../types";
@@ -43,8 +43,6 @@ export const api = {
 
   // ---- widget & occurrences
   widgetView: () => call<WidgetView>("widget_view"),
-  todayProgress: () => call<TodayProgress>("today_progress"),
-  getOccurrence: (id: number) => call<Occurrence>("get_occurrence", { id }),
   completeOccurrence: (id: number) => call<Occurrence>("complete_occurrence", { id }),
   uncompleteOccurrence: (id: number) => call<Occurrence>("uncomplete_occurrence", { id }),
   skipOccurrence: (id: number, reason: string | null) => call<Occurrence>("skip_occurrence", { id, reason }),
@@ -71,7 +69,6 @@ export const api = {
   // ---- categories
   listCategories: () => call<Category[]>("list_categories"),
   createCategory: (name: string, color: string | null) => call<Category>("create_category", { name, color }),
-  deleteCategory: (id: number) => call<void>("delete_category", { id }),
 
   // ---- reporting
   overviewStats: (range: StatsRange) => call<OverviewStats>("overview_stats", { range }),
@@ -79,7 +76,6 @@ export const api = {
   queryLibrary: (query: LibraryQuery) => call<Page>("query_library", { query }),
   calendarMonth: (year: number, month: number) => call<CalendarMonth>("calendar_month", { year, month }),
   dayDetail: (date: string) => call<DayDetail>("day_detail", { date }),
-  recentEvents: (limit: number) => call<ActivityEvent[]>("recent_events", { limit }),
 
   // ---- personal schedule (commitments, weekly templates, conflicts). Dates "YYYY-MM-DD";
   // weekOf may be any date in the week (normalised to its ISO Monday).
@@ -87,7 +83,6 @@ export const api = {
   saveTemplate: (id: number | null, name: string, blocks: BlockInput[], isDefault: boolean) =>
     call<ScheduleTemplate>("save_template", { id, name, blocks, isDefault }),
   deleteTemplate: (id: number) => call<void>("delete_template", { id }),
-  weekSchedule: (weekOf: string) => call<WeekSchedule>("week_schedule", { weekOf }),
   setWeekBlocks: (weekOf: string, blocks: BlockInput[]) => call<WeekSchedule>("set_week_blocks", { weekOf, blocks }),
   applyTemplateToWeeks: (weekOf: string, weeks: number, templateId: number) =>
     call<WeekSchedule[]>("apply_template_to_weeks", { weekOf, weeks, templateId }),
@@ -119,7 +114,6 @@ export const api = {
   saveWidgetNote: (html: string) => call<Note>("save_widget_note", { html }),
   /** Hides the note window (open=false). Content is kept. */
   closeNote: (id: number) => call<void>("close_note", { id }),
-  showAllNotes: () => call<void>("show_all_notes"),
   archiveNote: (id: number) => call<Note>("archive_note", { id }),
   restoreNote: (id: number) => call<Note>("restore_note", { id }),
   /** Permanent delete; only allowed for archived notes. */
@@ -140,7 +134,6 @@ export const api = {
 
   // ---- windows
   openMaster: (view: string | null) => call<void>("open_master", { view }),
-  openQuickAdd: () => call<void>("open_quick_add"),
   closeQuickAdd: () => call<void>("close_quick_add"),
   /** Two-state switching: open the dashboard and put the sticky away (it returns when the dashboard closes). */
   switchToDashboard: (view: string | null) => call<void>("switch_to_dashboard", { view }),
@@ -155,7 +148,7 @@ export const api = {
   // ---- data ownership (paths come from native dialogs opened in Rust)
   backupNow: () => call<BackupInfo>("backup_now"),
   listBackups: () => call<BackupInfo[]>("list_backups"),
-  /** Restore a backup listed by list_backups (by file name) — Rust validates and makes a safety backup. UI confirms first. */
+  /** Restore a backup listed by list_backups (by file name). Rust validates and makes a safety backup. UI confirms first. */
   restoreBackup: (fileName: string) => call<BackupInfo>("restore_backup", { fileName }),
   /** Opens a native file picker for a backup file elsewhere; returns null if cancelled. */
   restoreBackupFromFile: () => call<BackupInfo | null>("restore_backup_from_file"),

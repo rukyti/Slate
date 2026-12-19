@@ -1,22 +1,6 @@
-//! Allowlist sanitiser for the sticky-note HTML subset (see docs/NOTES.md), plus the
-//! plain-text projection used for search, previews and titles.
-//!
-//! This is deliberately not an HTML5 parser. It tokenises the input into text, start tags,
-//! end tags and ignorable markup (comments, doctypes, processing instructions) and rebuilds a
-//! new, well-formed document from scratch:
-//!
-//! * only allowlisted tags are emitted, with only allowlisted attributes, always quoted and
-//!   with values from a fixed set (so no attribute value is ever copied from the input);
-//! * every other tag is dropped but its text is kept; `script` and `style` are dropped with
-//!   everything up to their closing tag;
-//! * all text is entity-decoded and then re-escaped (`&`, `<`, `>`), so stray markup
-//!   characters can never form a tag in the output;
-//! * open elements are closed in order (mismatched end tags are dropped), so the output is
-//!   balanced whatever the input was.
-//!
-//! Because the output never contains an attribute other than `data-checked="true|false"` and
-//! `class="checklist"`, and never a tag outside the allowlist, it cannot carry scripts, event
-//! handlers, URLs, styles or images.
+//! Allowlist sanitiser for note HTML, plus the plain-text projection used for search and titles.
+//! Not an HTML parser: it tokenises the input and rebuilds a balanced document using only
+//! allowlisted tags and fixed attribute values, so the output can't carry scripts, URLs or styles.
 
 /// Tags that may appear in stored note HTML.
 const ALLOWED: &[&str] = &[

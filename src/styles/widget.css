@@ -1,19 +1,6 @@
-/*
-  Sticky widget + quick-add window (the sticky tokens and task rows also serve note windows).
-
-  The sticky widget looks like a Windows Sticky Note:
-  a thin title bar in the note colour (--w-bar / --w-bar-fg, set by features/widget/theme.ts from
-  the shared palette in features/notes/colors.ts), then the body: charcoal with crisp white text
-  (note style "dark"), or tinted with the note colour and dark text (data-note-style="color").
-  Square corners, a flat 1px border, hairlines, no gradients or shadows.
-
-  The quick-add window keeps the flat sage "Simpler pass" look: one surface tinted by data-lcd
-  sage|grey|amber and data-theme light|dark, hard drop shadow (4px inset in its window).
-
-  Both keep their own tokens (--w-*) so they do not depend on the dashboard's LCD tokens. The
-  windows are transparent; the card is drawn here so the opacity setting (--note-opacity)
-  affects the surface only.
-*/
+/* Sticky widget and quick-add window (the tokens and task rows also serve note windows).
+   Own --w-* tokens, independent of the dashboard. The windows are transparent and the card is
+   drawn here so --note-opacity only affects the surface. */
 
 /* ---- widget tokens ---- */
 :root:is([data-window="widget"], [data-window="quickadd"], [data-window^="note-"]) {

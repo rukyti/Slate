@@ -1,10 +1,6 @@
 <!--
-  One sticky note window (label `note-<id>`), laid out like the main sticky: a thin title bar in
-  the note's colour (drag region; "+" new note, the dashboard key, "···" menu and "×" close, which
-  hides the note and keeps it), Today's tasks in a collapsible section (TaskPanel, the same rows as
-  the main sticky; expanded or not is remembered per note), then the note text (NoteText).
-  Changes made elsewhere (colour, always on top, content while it is not being edited) arrive
-  through `slate://changed` with the "notes" scope. Styles live in styles/notes.css.
+  One sticky note window (`note-<id>`): title bar, collapsible Today tasks, note text.
+  Remote changes arrive via `slate://changed` with the "notes" scope.
 -->
 <script lang="ts">
   import "../../styles/widget.css";
@@ -53,27 +49,34 @@
   }
   function message(e: unknown) { return e instanceof Error ? e.message : String(e); }
 
+  /** Numbers each load so only the latest reply is used. */
+  let loads = 0;
+
   async function load() {
+    const req = ++loads;
     try {
-      note = await api.getNote(id);
+      const n = await api.getNote(id);
+      if (req !== loads) return;
+      note = n;
       loadError = null;
     } catch (e) {
-      loadError = errInfo(e);
+      if (req === loads) loadError = errInfo(e);
     }
   }
 
   /** Picks up changes made elsewhere; NoteText leaves the text alone while it is in use. */
   async function refresh() {
     if (!note) return load();
+    const req = ++loads;
     let n: Note;
     try { n = await api.getNote(id); } catch { return; }
-    if (!note) return;
+    if (req !== loads || !note || n.updatedAt < note.updatedAt) return;
     Object.assign(note, n);
   }
 
   async function save(html: string) {
     const n = await api.saveNoteContent(id, html);
-    if (n && note) { note.title = n.title; note.updatedAt = n.updatedAt; note.contentHtml = n.contentHtml; }
+    if (n && note && n.updatedAt >= note.updatedAt) { note.title = n.title; note.updatedAt = n.updatedAt; note.contentHtml = n.contentHtml; }
   }
 
   onMount(() => {
@@ -102,7 +105,8 @@
 
   async function close() {
     menu = null;
-    await text?.flush();
+    // A failed save keeps the window open (the toast says so).
+    if ((await text?.flush()) === false) return;
     try { await api.closeNote(id); } catch (e) { toast.error(message(e)); }
   }
 
@@ -156,7 +160,7 @@
 
   async function archive() {
     menu = null;
-    await text?.flush();
+    if ((await text?.flush()) === false) return;
     try { await api.archiveNote(id); } catch (e) { toast.error(message(e)); }
   }
 
@@ -206,7 +210,7 @@
     {#if note}
       <TaskPanel open={note.tasksOpen} ontoggle={(o) => void setTasksOpen(o)} />
     {/if}
-    <NoteText bind:this={text} html={note?.contentHtml ?? null} {save} />
+    <NoteText bind:this={text} html={note?.contentHtml ?? null} noteId={id} {save} />
   {/if}
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->

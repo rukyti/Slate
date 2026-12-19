@@ -1,14 +1,7 @@
 <!--
-  Shared task create/edit form used by the widget, quick-add window and master window.
-  Contract (do not change): mode, task, occurrence, initialSection, initialDate, compact, autofocus,
-  onsaved, oncancel.
-  - Enter in the title (or Enter in notes without Shift) saves; Shift+Enter adds a newline in notes.
-  - Escape cancels.
-  - compact = single-line quick entry with a section switch and a "More options" expander.
-  - Editing a recurring task from an occurrence asks for the scope ("This occurrence only" only
-    allows a title change, per TaskUpdate).
-  Styling only uses inherited custom properties (--fg, --fg-muted, --bg-input, --border, --accent,
-  --accent-fg, --danger) with neutral fallbacks so it fits the sticky note and the master window.
+  Shared task create/edit form (widget, quick add, master window).
+  Enter saves, Shift+Enter adds a newline in notes, Escape cancels. Editing one occurrence of a
+  recurring task only allows a title change.
 -->
 <script lang="ts">
   import { tick, type Snippet } from "svelte";

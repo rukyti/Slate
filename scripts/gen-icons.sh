@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Regenerate every Slate icon from the SVG sources in packaging/icon/.
-#
-#   packaging/icon/slate.svg        main artwork (1024px master, large sizes)
-#   packaging/icon/slate-small.svg  32px-grid variant for 16/24/32 px frames and the tray
-#   packaging/icon/tray-mono.svg    monochrome tray glyph (future use, not rendered here)
-#
-# Requires: rsvg-convert (librsvg2-bin / librsvg), ImageMagick (convert or magick),
-#           node_modules (@tauri-apps/cli).
+# Regenerate every Slate icon from the SVGs in packaging/icon/.
+# Requires: rsvg-convert, ImageMagick, node_modules (@tauri-apps/cli).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,10 +14,10 @@ command -v magick >/dev/null 2>&1 && IM=magick
 
 rsvg-convert -w 1024 -h 1024 "$SRC/slate.svg" -o "$TMP/icon-1024.png"
 
-# All platform sizes (png, ico, icns, Windows Store logos) from the master.
 npx tauri icon "$TMP/icon-1024.png" -o "$ICON_DIR"
-# Desktop-only app: drop mobile outputs.
+# Only the Windows and Linux icons are used.
 rm -rf "$ICON_DIR/android" "$ICON_DIR/ios"
+rm -f "$ICON_DIR"/Square*Logo.png "$ICON_DIR/StoreLogo.png" "$ICON_DIR/icon.icns"
 
 # Hand-tuned small sizes: replace the downscaled master where it turns to mush.
 for s in 16 24 32 48; do

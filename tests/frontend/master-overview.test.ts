@@ -153,9 +153,17 @@ describe("Overview coming up", () => {
     m.widgetView.mockResolvedValue(viewOf([open(1, "2026-12-11T12:00:00Z", { title: "Revise notes" })]));
     render(Overview);
     expect(await screen.findByText("Revise notes")).toBeTruthy();
-    expect(m.commitmentsBetween).toHaveBeenCalled();
+    expect(m.commitmentsBetween).toHaveBeenCalledWith("2026-12-10", "2026-12-16");
     await fireEvent.click(screen.getByRole("button", { name: /Tomorrow/ }));
     expect(nav.date).toBe("2026-12-11");
+  });
+
+  it("uses the backend productivity date for the 90 day range", async () => {
+    m.overviewStats.mockResolvedValue(statsFixture());
+    render(Overview);
+    await screen.findByText("Current streak");
+    await fireEvent.change(document.querySelector("#ov-other") as HTMLSelectElement, { target: { value: "90d" } });
+    await waitFor(() => expect(m.overviewStats).toHaveBeenLastCalledWith({ preset: "custom", from: "2026-09-12", to: "2026-12-10" }));
   });
 
   it("explains an empty daily completion chart", async () => {

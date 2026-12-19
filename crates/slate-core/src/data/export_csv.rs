@@ -1,9 +1,5 @@
-//! CSV export: one row per occurrence (cancelled occurrences excluded).
-//!
-//! RFC 4180: comma separated, CRLF line endings, fields containing `,` `"` CR or LF are
-//! quoted and embedded quotes doubled. UTF-8 with a byte-order mark so Excel detects the
-//! encoding. Formula-injection protection: any cell starting with `=`, `+`, `-`, `@`, TAB
-//! or CR gets a leading `'` so spreadsheet applications treat it as text.
+//! CSV export, one row per occurrence (cancelled ones excluded). RFC 4180 with a UTF-8 BOM
+//! for Excel. Cells starting with = + - @ TAB or CR get a leading ' (formula injection).
 use std::io::Write;
 use std::path::Path;
 

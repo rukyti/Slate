@@ -1,5 +1,5 @@
 //! Occurrence actions. Every action appends an activity event; nothing overwrites history.
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Timelike, Utc};
 use rusqlite::params;
 use serde_json::json;
 
@@ -73,13 +73,18 @@ pub(crate) fn delay_target(
         }
     };
     // Stored with second precision.
-    let target = parse_utc(&fmt_utc(target))?;
+    let target = target.with_nanosecond(0).unwrap_or(target);
     if target <= occ.effective_deadline {
         return Err(CoreError::invalid(
             "the task is already due later than that",
         ));
     }
     Ok(target)
+}
+
+/// Reopened occurrences stay actionable at least until the end of today, so reconcile does not miss them.
+fn reopened_until(env: &Env, occ: &OccCore) -> String {
+    fmt_utc(occ.actionable_until.max(env.ctx.day_end(env.today)))
 }
 
 impl Store {
@@ -124,8 +129,8 @@ impl Store {
         let occ = load_occ_core(&tx, id)?;
         require(&occ, Outcome::Completed, "uncomplete")?;
         tx.execute(
-            "UPDATE occurrences SET outcome = 'pending', completed_utc = NULL, completed_day = NULL, completed_late = 0, resolved_utc = NULL WHERE id = ?1",
-            [id])?;
+            "UPDATE occurrences SET outcome = 'pending', completed_utc = NULL, completed_day = NULL, completed_late = 0, resolved_utc = NULL, actionable_until_utc = ?2 WHERE id = ?1",
+            params![id, reopened_until(&env, &occ)])?;
         insert_event(
             &tx,
             occ.task_id,
@@ -165,7 +170,8 @@ impl Store {
         let tx = self.conn.transaction()?;
         let occ = load_occ_core(&tx, id)?;
         require(&occ, Outcome::Skipped, "unskip")?;
-        tx.execute("UPDATE occurrences SET outcome = 'pending', skipped_utc = NULL, skip_reason = NULL, resolved_utc = NULL WHERE id = ?1", [id])?;
+        tx.execute("UPDATE occurrences SET outcome = 'pending', skipped_utc = NULL, skip_reason = NULL, resolved_utc = NULL, actionable_until_utc = ?2 WHERE id = ?1",
+            params![id, reopened_until(&env, &occ)])?;
         insert_event(
             &tx,
             occ.task_id,
@@ -282,7 +288,8 @@ impl Store {
         match outcome {
             Outcome::Pending => {
                 tx.execute("UPDATE occurrences SET outcome = 'pending', completed_utc = NULL, completed_day = NULL, completed_late = 0,
-                    skipped_utc = NULL, skip_reason = NULL, resolved_utc = NULL WHERE id = ?1", [id])?;
+                    skipped_utc = NULL, skip_reason = NULL, resolved_utc = NULL, actionable_until_utc = ?2 WHERE id = ?1",
+                    params![id, reopened_until(&env, &occ)])?;
             }
             Outcome::Completed => {
                 let at = occ

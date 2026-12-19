@@ -13,8 +13,10 @@ use crate::time::{fmt_utc, parse_utc};
 
 const PREFIX: &str = "slate-";
 const EXT: &str = ".sqlite3";
-/// Safety backups (made before restore/import) kept; older ones are pruned automatically.
+/// Safety backups (made before restore/import) kept at least; older ones are pruned automatically.
 pub(crate) const SAFETY_RETENTION: usize = 5;
+/// Safety backups younger than this are never pruned, however many imports ran.
+pub(crate) const SAFETY_MIN_DAYS: i64 = 14;
 /// Tables every Slate database has; a file lacking any of them is not a Slate backup.
 const REQUIRED_TABLES: &[&str] = &[
     "categories",
@@ -253,7 +255,8 @@ impl Store {
             .and_then(parse_name);
         let info = info_for(&target, name, Some(self.schema_version()?))?;
         if kind == BackupKind::Safety {
-            prune(dir, BackupKind::Safety, SAFETY_RETENTION);
+            let since = now - chrono::Duration::days(SAFETY_MIN_DAYS);
+            prune(dir, BackupKind::Safety, SAFETY_RETENTION, Some(since));
         }
         log::info!("{kind} backup written ({} bytes)", info.size_bytes);
         Ok(info)
@@ -289,14 +292,15 @@ impl Store {
             dir,
             BackupKind::Auto,
             settings.backup_retention.clamp(1, 90) as usize,
+            None,
         );
         Ok(Some(info))
     }
 }
 
-/// Delete all but the newest `keep` backups of `kind`. Never touches other kinds.
-/// Failures are logged, not fatal: a backup that could not be pruned is still a backup.
-pub(crate) fn prune(dir: &Path, kind: BackupKind, keep: usize) {
+/// Delete all but the newest `keep` backups of `kind`, sparing any made at or after `since`.
+/// Never touches other kinds. Failures are logged, not fatal: a backup that could not be pruned is still a backup.
+pub(crate) fn prune(dir: &Path, kind: BackupKind, keep: usize, since: Option<DateTime<Utc>>) {
     let list = match list_backups(dir) {
         Ok(l) => l,
         Err(e) => {
@@ -304,7 +308,8 @@ pub(crate) fn prune(dir: &Path, kind: BackupKind, keep: usize) {
             return;
         }
     };
-    for old in list.into_iter().filter(|b| b.kind == kind).skip(keep) {
+    let old = list.into_iter().filter(|b| b.kind == kind).skip(keep);
+    for old in old.filter(|b| !matches!(since, Some(t) if b.created_utc >= t)) {
         if let Err(e) = std::fs::remove_file(&old.path) {
             log::warn!("could not prune old backup: {e}");
         }

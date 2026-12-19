@@ -1,9 +1,6 @@
-//! Application state: the single authoritative `Store` plus shell bookkeeping.
-//!
-//! Locking rules (deadlock avoidance): the store mutex is only ever held around store calls.
-//! Never call window, tray, menu, shortcut or dialog APIs while holding it, because those
-//! dispatch to the main thread and wait, and the main thread may itself be waiting for the
-//! store (e.g. a tray menu handler).
+//! App state: the `Store` plus shell bookkeeping.
+//! Hold the store mutex only around store calls. Window/tray/shortcut/dialog APIs wait on the
+//! main thread, which may itself be waiting for the store.
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -31,7 +28,11 @@ pub fn core_err(e: CoreError) -> ErrorPayload {
     let p = ErrorPayload::from(&e);
     match p.code.as_str() {
         "invalid" | "not_found" | "conflict" => log::debug!("command rejected: {}", p.code),
-        _ => log::warn!("command failed: {}: {}", p.code, p.message),
+        // Format errors can quote imported values, so only these messages are logged.
+        "database" | "io" | "disk_full" | "permission" => {
+            log::warn!("command failed: {}: {}", p.code, p.message)
+        }
+        _ => log::warn!("command failed: {}", p.code),
     }
     p
 }

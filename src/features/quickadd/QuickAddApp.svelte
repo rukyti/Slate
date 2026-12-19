@@ -1,8 +1,6 @@
 <!--
-  Quick-add window opened by the global shortcut: one focused input with a section switch.
-  Enter saves and closes; Escape cancels (clears) and closes; losing focus closes but keeps the
-  typed draft so nothing is lost if focus was stolen by accident. Slate Retro "Simpler pass"
-  look: one flat sage card with a hairline under the head (styles/widget.css).
+  Quick-add window for the global shortcut. Enter saves and closes, Escape clears and closes.
+  Losing focus closes but keeps the draft in case focus was stolen by accident.
 -->
 <script lang="ts">
   import "../../styles/widget.css";

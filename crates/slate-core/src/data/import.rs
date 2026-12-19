@@ -12,9 +12,10 @@ use crate::db::Store;
 use crate::error::{CoreError, CoreResult};
 use chrono::NaiveDate;
 
+use crate::engine::recurrence::validate_spec;
 use crate::models::{
     BackupKind, BlockInput, EventColor, EventKind, Frequency, ImportReport, NoteColor, Outcome,
-    Section,
+    ScheduleSpec, Section,
 };
 use crate::notes;
 use crate::schedule;
@@ -147,6 +148,19 @@ fn validate(doc: &mut Document) -> CoreResult<Option<ParsedSchedule>> {
             r.reminder_time = hhmm(&p, "reminderTime", &r.reminder_time)?;
             text(&p, "titleSnapshot", &r.title_snapshot, 1, MAX_TITLE)?;
             r.created_utc = instant(&p, "createdUtc", &r.created_utc)?;
+            let spec = ScheduleSpec {
+                frequency: Frequency::parse(&r.frequency).expect("checked above"),
+                recurring: r.recurring,
+                weekdays: r.weekdays as u8,
+                month_day: r.month_day.map(|d| d as u8),
+                last_day_of_month: r.last_day_of_month,
+                start_date: Some(parse_date(&r.start_date)?),
+                due_date: r.due_date.as_deref().map(parse_date).transpose()?,
+                due_time: r.due_time.clone(),
+                reminder_time: r.reminder_time.clone(),
+            };
+            let section = Section::parse(&t.section).expect("checked above");
+            validate_spec(&spec, section).map_err(|e| schedule_err(&p, e))?;
         }
         for (j, o) in t.occurrences.iter_mut().enumerate() {
             let p = format!("{p}.occurrences[{j}]");

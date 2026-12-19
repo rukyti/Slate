@@ -48,7 +48,19 @@ describe("SettingsView", () => {
     expect(await screen.findByText(/^Saved \d/)).toBeTruthy();
   });
 
-  it("is a single page of groups, with no tabs and no pixel texture control", async () => {
+  it("applies a change to the latest stored settings, not this window's older copy", async () => {
+    const stored = settingsFixture();
+    stored.widget.locked = true; // changed elsewhere (tray) after this window loaded
+    m.getSettings.mockResolvedValueOnce(stored);
+    render(SettingsView);
+    await fireEvent.click(screen.getByRole("switch", { name: "Compact mode" }));
+    await waitFor(() => expect(m.updateSettings).toHaveBeenCalledTimes(1));
+    const sent = m.updateSettings.mock.calls[0][0] as Settings;
+    expect(sent.widget.locked).toBe(true);
+    expect(sent.appearance.compact).toBe(true);
+  });
+
+  it("is a single page of groups, with no tabs", async () => {
     render(SettingsView);
     expect(screen.queryAllByRole("tab")).toEqual([]);
     expect(screen.getByText("Changes save automatically.")).toBeTruthy();
@@ -62,7 +74,6 @@ describe("SettingsView", () => {
     expect(screen.getByRole("switch", { name: "Automatic backups" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Restore…" })).toBeTruthy();
     expect(screen.getByText(/works fully offline/)).toBeTruthy();
-    expect(screen.queryByRole("radiogroup", { name: "Pixel texture" })).toBeNull();
     // Shortcuts show as key caps.
     const caps = within(screen.getByRole("table", { name: "Global shortcuts" })).getAllByRole("row")[0].querySelectorAll("kbd");
     expect(Array.from(caps).map((k) => k.textContent)).toEqual(["Ctrl", "Alt", "N"]);

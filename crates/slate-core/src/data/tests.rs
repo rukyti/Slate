@@ -261,7 +261,7 @@ fn auto_backup_respects_setting() {
 }
 
 #[test]
-fn retention_prunes_only_auto_and_keeps_five_safety() {
+fn retention_prunes_only_auto_and_keeps_recent_safety() {
     let env = Env::new();
     let mut s = env.store("live");
     let mut st = s.settings().clone();
@@ -281,13 +281,19 @@ fn retention_prunes_only_auto_and_keeps_five_safety() {
     let n = |k| list.iter().filter(|b| b.kind == k).count();
     assert_eq!(n(BackupKind::Auto), 2);
     assert_eq!(n(BackupKind::Manual), 1);
-    assert_eq!(n(BackupKind::Safety), super::backup::SAFETY_RETENTION);
+    assert_eq!(n(BackupKind::Safety), 7); // all recent: none pruned
     let autos: Vec<_> = list
         .iter()
         .filter(|b| b.kind == BackupKind::Auto)
         .map(|b| b.created_utc)
         .collect();
     assert_eq!(autos[0], env.clock.now());
+    env.clock
+        .advance(Duration::days(super::backup::SAFETY_MIN_DAYS));
+    s.backup_now(&dir, BackupKind::Safety).unwrap();
+    let list = list_backups(&dir).unwrap();
+    let n = |k| list.iter().filter(|b| b.kind == k).count();
+    assert_eq!(n(BackupKind::Safety), super::backup::SAFETY_RETENTION);
 }
 
 #[test]
@@ -624,6 +630,9 @@ fn import_rejects_bad_files_without_writing() {
     });
     variant("no revisions", &|d| {
         d["tasks"][1]["revisions"] = serde_json::json!([])
+    });
+    variant("revision section mismatch", &|d| {
+        d["tasks"][1]["revisions"][0]["frequency"] = "weekly".into()
     });
     variant("missing field", &|d| {
         d["tasks"][1].as_object_mut().unwrap().remove("title");

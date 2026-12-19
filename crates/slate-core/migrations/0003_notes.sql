@@ -1,6 +1,6 @@
 -- Schema v3: free-form sticky notes. Each open note is its own window labelled `note-<id>`;
 -- its geometry lives in window_positions under that label. content_html holds the sanitised
--- HTML subset (docs/NOTES.md); content_text is derived from it in Rust for search and
+-- HTML subset (notes/sanitize.rs); content_text is derived from it in Rust for search and
 -- previews. AUTOINCREMENT so a deleted note's id (and window label) is never reused.
 
 CREATE TABLE notes (

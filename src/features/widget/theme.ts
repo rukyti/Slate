@@ -64,11 +64,10 @@ export const watchColorScheme = (cb: (dark: boolean) => void) => watchMedia("(pr
 /** Subscribe to the OS "increase contrast" preference. */
 export const watchContrast = (cb: (more: boolean) => void) => watchMedia("(prefers-contrast: more)", cb);
 
-/** Retro LCD attributes read by styles/lcd.css: data-theme (light = Panel, dark = Backlit),
- *  data-lcd (screen tint) and data-texture (pixel grid strength). Shared by all windows. */
+/** Retro LCD attributes read by styles/lcd.css: data-theme (light = Panel, dark = Backlit)
+ *  and data-lcd (screen tint). Shared by all windows. */
 export function applyLcd(a: AppearanceSettings, scheme: "light" | "dark", root: HTMLElement = document.documentElement) {
   root.dataset.theme = scheme;
   root.style.colorScheme = scheme;
   root.dataset.lcd = a.lcdTint ?? "sage";
-  root.dataset.texture = a.pixelTexture ?? "subtle";
 }

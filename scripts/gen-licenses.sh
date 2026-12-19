@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-# Generate docs/THIRD_PARTY_LICENSES.md: name, version and declared licence of every
-# third-party component that ends up in a Slate release.
-#
-#   * Rust: the dependency graph of the `slate` crate (normal + build deps, no dev-deps),
-#     resolved by `cargo metadata` for the shipped targets (Linux x64, Windows x64 MSVC).
-#   * JavaScript: npm production dependencies (package.json "dependencies", walked
-#     recursively through node_modules) plus build-time packages whose runtime code is
-#     compiled into the frontend bundle (svelte).
-#
-# Licences are taken from the packages' own metadata (Cargo `license` field, package.json
-# `license`); they are declarations, not a legal review.
-# Requires: cargo, python3, an installed node_modules (npm ci).
+# Generate docs/THIRD_PARTY_LICENSES.md from cargo metadata (shipped targets, no dev-deps)
+# and npm production dependencies. Licences are as declared by each package.
+# Requires: cargo, python3, node_modules (npm ci).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

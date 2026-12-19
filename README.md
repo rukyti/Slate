@@ -83,6 +83,8 @@ Default shortcuts (you can change them in Settings):
 | `Ctrl + Alt + S` | Open Slate |
 | `Ctrl + Alt + W` | Show or hide the widget |
 
+Every window zooms with `Ctrl +` / `Ctrl -` / `Ctrl 0` (or Ctrl + scroll), and Settings has a text size and a high contrast option. Everything can be reached with the keyboard: on a task row, Space ticks it, Enter edits, Alt+Up/Down reorders and Shift+F10 opens the menu. Slate also follows the OS reduced-motion and contrast settings.
+
 ## How it's built
 
 <p align="center"><img src="docs/images/architecture.png" width="720" alt="How Slate fits together"></p>
@@ -112,11 +114,11 @@ src/                 The Svelte frontend.
   services/api.ts      every call from the UI to Rust goes through here
   types/bindings/      TypeScript types generated from the Rust structs
 tests/frontend/      Frontend tests (Vitest)
-docs/                Extra notes: data model, platform quirks, privacy, etc.
+docs/                Extra notes: data, platform quirks, recurrence rules, etc.
 packaging/           Linux .desktop file, Arch PKGBUILD, Windows installer bits
 ```
 
-The Rust structs in `crates/slate-core/src/models.rs` are the shared contract between the backend and the UI. If you change one, run `npm run bindings` to regenerate the TypeScript types.
+The Rust structs in `crates/slate-core/src/models.rs` are the shared contract between the backend and the UI. If you change one, run `npm run bindings` to regenerate the TypeScript types. There's more on how it all fits together in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Where your data lives
 
@@ -124,6 +126,8 @@ The Rust structs in `crates/slate-core/src/models.rs` are the shared contract be
 - Linux: `~/.local/share/app.slate.desktop/`
 
 It's a normal SQLite file (`slate.sqlite3`) and it is **not encrypted**. Backups go in a `backups` folder next to it.
+
+Slate never goes online: no telemetry, no update checks, no account. Your data only leaves the folder if you export it, or if that folder is synced by something else (OneDrive and the like). Logs never contain task text. Notifications do show task titles, so your OS notification history might keep them.
 
 ## Building it yourself
 

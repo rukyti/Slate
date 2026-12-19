@@ -1,7 +1,6 @@
 <!--
-  Small accessible modal: focus moves in on open, Tab is trapped, Esc and the close
-  button call onclose, focus returns to the previously focused element on close.
-  variant="sheet" docks it to the right edge (task editor).
+  Small modal with focus trap; focus returns to the opener on close.
+  variant="sheet" docks it to the right edge.
 -->
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";

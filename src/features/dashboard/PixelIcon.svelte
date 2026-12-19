@@ -1,4 +1,4 @@
-<!-- Crisp 7x7 pixel icon (Slate Retro), drawn at 2x by default. Decorative: aria-hidden. -->
+<!-- Crisp 7x7 pixel icon, drawn at 2x by default. Decorative: aria-hidden. -->
 <script lang="ts">
   import { PIXEL_ICONS, type PixelIconName } from "./pixelIcons";
   let { name, size = 14 }: { name: PixelIconName; size?: number } = $props();

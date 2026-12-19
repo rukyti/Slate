@@ -1,9 +1,6 @@
-//! Command-line flags. Used for the first launch and forwarded by the single-instance
-//! plugin when Slate is launched again (e.g. from a desktop-environment shortcut such as
-//! `slate --quick-add` on Wayland, where global shortcuts cannot be registered).
-//!
-//! Unknown arguments are ignored (Windows/Linux launchers sometimes append file paths or
-//! `--` separators), so a bad flag never prevents the app from starting.
+//! Command-line flags, also forwarded by the single-instance plugin on relaunch
+//! (e.g. `slate --quick-add` bound in the desktop environment on Wayland).
+//! Unknown arguments are ignored so a stray flag never stops the app from starting.
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LaunchFlags {

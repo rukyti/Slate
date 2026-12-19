@@ -1,15 +1,11 @@
 <!--
-  One occurrence row on the sticky widget. The row itself is the focus stop and acts as the
-  checkbox for assistive tech (Space toggles); the drawn square box is a pointer target.
-  Status by fill: solid = completed, checker = missed, dots = skipped, outline = open.
-  Keys: Space toggle, Enter/F2 edit, Delete archive, ContextMenu/Shift+F10 menu, Alt+Up/Down move.
-  Styles live in styles/widget.css.
+  One occurrence row on the sticky. The row is the focus stop and acts as the checkbox.
+  Keys: Space toggle, Enter/F2 edit, Delete archive, Shift+F10 menu, Alt+Up/Down move.
 -->
 <script lang="ts">
   import type { Occurrence } from "../../types";
   import LineIcon from "../../components/LineIcon.svelte";
   import { settings } from "../../stores/settings.svelte";
-  import { setFormatPrefs } from "../../utils/format";
   import { occurrenceChips } from "./occurrenceMeta";
   import { seriousConflicts } from "../schedule/scheduleModel";
 
@@ -38,9 +34,10 @@
   const completed = $derived(occ.state === "completed");
   const resolved = $derived(completed || occ.state === "skipped" || occ.state === "missed" || occ.state === "cancelled");
   const chips = $derived.by(() => {
-    // Re-derive when the time/date format setting changes (format prefs are module state).
+    // Format prefs are module state (set by TaskPanel); read them here so chips re-derive.
     const g = settings.value?.general;
-    if (g) setFormatPrefs({ time: g.timeFormat, date: g.dateFormat });
+    void g?.timeFormat;
+    void g?.dateFormat;
     return occurrenceChips(occ, { resetTime: g?.dailyResetTime });
   });
   /** Short time readouts sit on the title line; everything else goes on a second line. */

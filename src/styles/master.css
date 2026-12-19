@@ -1,9 +1,5 @@
-/* Master window ("dashboard"), Slate Retro, simpler pass. Loaded only by the master chunk.
-   Same retro DNA, less of it: one light sage surface, no textures, hairline dividers
-   instead of boxes and a single dark accent (ink) for what is selected. Pixel type
-   (--lcd-dot) is for numbers, times and dates only. Tokens live in lcd.css; the legacy
-   variable names below map onto them so every view and shared component follows the
-   theme and the screen tint. */
+/* Master window (dashboard). Loaded only by the master chunk. Tokens live in lcd.css; the
+   older variable names below map onto them so shared components follow the theme. */
 :root[data-window="master"] {
   --bg: var(--scr);
   --surface: var(--scr);

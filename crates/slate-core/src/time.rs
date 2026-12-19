@@ -1,12 +1,5 @@
-//! Productivity-day arithmetic.
-//!
-//! A *productivity day* D starts at local wall-clock `D + reset_time` and ends at
-//! `(D+1) + reset_time`. With reset 07:00, an action at 03:00 on the 13th belongs to the 12th.
-//! Weeks and months are built from productivity days, so the same boundary applies.
-//!
-//! Local times are resolved in an IANA zone (chrono-tz) so DST is handled explicitly:
-//! ambiguous local times (clocks go back) resolve to the earliest instant, nonexistent
-//! local times (clocks go forward) resolve to the first valid instant after the gap.
+//! Productivity-day arithmetic. Day D runs from `D + reset_time` to `(D+1) + reset_time`.
+//! DST: ambiguous local times take the earliest instant, skipped ones the first valid instant.
 use chrono::{
     DateTime, Datelike, Duration, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc,
     Weekday,
@@ -46,7 +39,15 @@ impl DayContext {
     /// Productivity date that contains `instant`.
     pub fn date_of(&self, instant: DateTime<Utc>) -> NaiveDate {
         let local = instant.with_timezone(&self.tz).naive_local();
-        (local - Duration::minutes(self.reset_minutes as i64)).date()
+        let d = (local - Duration::minutes(self.reset_minutes as i64)).date();
+        // Agree with day_start when the reset time falls in a DST fold or gap.
+        if instant < self.day_start(d) {
+            d - Duration::days(1)
+        } else if instant >= self.day_end(d) {
+            d + Duration::days(1)
+        } else {
+            d
+        }
     }
 
     /// UTC instant at which productivity date `d` begins.
@@ -180,7 +181,9 @@ pub fn fmt_date(d: NaiveDate) -> String {
 }
 pub fn parse_date(s: &str) -> CoreResult<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d")
-        .map_err(|_| CoreError::Format(format!("bad date {s:?}")))
+        .ok()
+        .filter(|d| (1970..=9999).contains(&d.year()))
+        .ok_or_else(|| CoreError::Format(format!("bad date {s:?}")))
 }
 pub fn fmt_utc(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
@@ -255,6 +258,29 @@ mod tests {
         let c = ctx(90);
         let start = c.day_start(NaiveDate::from_ymd_opt(2026, 10, 25).unwrap());
         assert_eq!(start, Utc.with_ymd_and_hms(2026, 10, 25, 0, 30, 0).unwrap());
+    }
+
+    #[test]
+    fn date_of_matches_day_start_in_fold() {
+        let c = ctx(90);
+        let d = NaiveDate::from_ymd_opt(2026, 10, 25).unwrap();
+        // 01:00 GMT is the second 01:00 local, after the day started at the first 01:30.
+        assert_eq!(
+            c.date_of(Utc.with_ymd_and_hms(2026, 10, 25, 1, 0, 0).unwrap()),
+            d
+        );
+        assert_eq!(c.date_of(c.day_start(d)), d);
+        assert_eq!(
+            c.date_of(c.day_start(d) - Duration::seconds(1)),
+            d - Duration::days(1)
+        );
+    }
+
+    #[test]
+    fn parse_date_rejects_far_years() {
+        assert!(parse_date("2026-12-12").is_ok());
+        assert!(parse_date("0001-01-01").is_err());
+        assert!(parse_date("+262000-01-01").is_err());
     }
 
     #[test]

@@ -1,18 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "notes",
-  "description": "Sticky-note windows (labels note-<id>): own title bar (drag / resize-drag, close), focus, size, always-on-top toggle, the ••• context menu and change events. Data access goes through Slate's validated Rust commands only.",
+  "description": "Sticky-note windows (labels note-<id>): own title bar (drag / resize-drag), zoom, the ••• context menu and change events. Data access goes through Slate's validated Rust commands only.",
   "windows": ["note-*"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
     "core:window:allow-start-resize-dragging",
-    "core:window:allow-close",
-    "core:window:allow-set-focus",
     "core:webview:allow-set-webview-zoom",
-    "core:window:allow-set-size",
-    "core:window:allow-set-always-on-top",
     "core:menu:allow-new",
     "core:menu:allow-popup",
     "core:resources:allow-close"

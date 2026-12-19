@@ -1,15 +1,5 @@
-//! Read-only reporting queries (statistics, library, calendar, task detail).
-//!
-//! Every query here is a pure read: no writes, no reconciliation. Metric definitions are
-//! documented in `docs/STATISTICS.md`. All SQL uses bound parameters only.
-//!
-//! Layout:
-//!   - `common`   shared helpers: rate maths, per-day aggregation (`DayStat`), "today"
-//!   - `stats`    range resolution, overview statistics, streaks, heatmap
-//!   - `library`  task library search/filter/sort/pagination
-//!   - `calendar` month grid and day detail
-//!   - `detail`   task detail panel
-//!   - `events`   activity event mapping
+//! Read-only reporting queries: statistics, library, calendar, task detail.
+//! Metric definitions are in docs/STATISTICS.md.
 use chrono::NaiveDate;
 
 use crate::db::Store;

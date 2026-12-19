@@ -1,9 +1,6 @@
 <!--
-  The main sticky, Windows Sticky Notes style: a thin accent title bar (WidgetHeader), the
-  collapsible task section (TaskPanel: date line, progress, Today / Week / Month tabs, add row
-  opened from "+" or Ctrl+N), then free text (NoteText) kept in an ordinary note that is created
-  the first time something is written. Event-driven, no polling. Styles live in styles/widget.css
-  and styles/notes.css.
+  The main sticky: title bar, task section (TaskPanel), then free text kept in an ordinary
+  note created on first write.
 -->
 <script lang="ts">
   import "../../styles/widget.css";
@@ -11,7 +8,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-  import type { Section, WidgetSize } from "../../types";
+  import type { Note, Section, WidgetSize } from "../../types";
   import { api, FOCUS_ADD_EVENT, onChange } from "../../services/api";
   import { settings } from "../../stores/settings.svelte";
   import { setFormatPrefs } from "../../utils/format";
@@ -29,9 +26,12 @@
   let prefersDark = $state(false);
   let prefersMore = $state(false);
   let panel: TaskPanel | undefined = $state();
-  /** Stored text of the sticky (null until loaded); `hasNote` once its note exists. */
+  /** Stored text of the sticky (null until loaded) and its note (null until one exists). */
   let noteHtml = $state<string | null>(null);
-  let hasNote = false;
+  let noteId = $state<number | null>(null);
+  /** updatedAt of the text last shown or saved; older loads are ignored. */
+  let noteAt = "";
+  let loads = 0;
 
   const s = $derived(settings.value);
   const locked = $derived(s?.widget.locked ?? false);
@@ -61,22 +61,29 @@
 
   function message(e: unknown) { return e instanceof Error ? e.message : String(e); }
 
+  function showNote(n: Note | null) {
+    noteId = n?.id ?? null;
+    noteAt = n?.updatedAt ?? "";
+    noteHtml = n?.contentHtml ?? "";
+  }
+
   async function loadNote() {
+    const req = ++loads;
     try {
       const n = await api.getWidgetNote();
-      hasNote = !!n;
-      noteHtml = n?.contentHtml ?? "";
+      if (req !== loads || (n && n.id === noteId && n.updatedAt < noteAt)) return;
+      showNote(n);
     } catch {
       // Saving still works: the store finds or creates the note itself.
-      noteHtml ??= "";
+      if (req === loads) noteHtml ??= "";
     }
   }
 
-  async function saveNote(html: string) {
-    if (!html && !hasNote) return;
-    const n = await api.saveWidgetNote(html);
-    hasNote = true;
-    noteHtml = n.contentHtml;
+  /** Saves into the note the text was written in; the first save creates the sticky's note. */
+  async function saveNote(html: string, id: number | null) {
+    if (!html && id == null) return;
+    const n = id == null ? await api.saveWidgetNote(html) : await api.saveNoteContent(id, html);
+    if (id === noteId && n.updatedAt >= noteAt) showNote(n);
   }
 
   onMount(() => {
@@ -166,7 +173,7 @@
   />
 
   <TaskPanel bind:this={panel} full open={tasksOpen} ontoggle={setTasksOpen} {drag} />
-  <NoteText html={noteHtml} save={saveNote} label="Sticky note text" />
+  <NoteText html={noteHtml} {noteId} save={saveNote} label="Sticky note text" />
 
   {#if !locked}
     <!-- svelte-ignore a11y_no_static_element_interactions -->

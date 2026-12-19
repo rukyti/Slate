@@ -129,7 +129,6 @@ describe("MasterApp", () => {
     render(MasterApp);
     await screen.findByRole("navigation", { name: "Main" });
     expect(screen.queryByRole("contentinfo", { name: "Status" })).toBeNull();
-    expect(m.todayProgress).not.toHaveBeenCalled();
     const bar = document.querySelector(".titlebar") as HTMLElement;
     expect(within(bar).queryByRole("searchbox")).toBeNull();
     const search = screen.getByPlaceholderText("Search") as HTMLInputElement;

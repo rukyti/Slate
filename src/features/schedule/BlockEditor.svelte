@@ -1,9 +1,6 @@
 <!--
-  Editable list of weekly events (weekday, start, end, label, colour) plus an "Add event"
-  helper that adds one block per selected weekday. When `dated` is bound (the week editor),
-  the helper can also add a one-off event on a typed date ("16th", "16 Dec") instead.
-  Validation is done by the parent (validateBlocks) and passed back in as `errors` keyed by
-  row index.
+  Editable list of weekly events plus an "Add event" helper. With `dated` bound it can also add
+  a one-off event on a typed date. Validation errors come from the parent via `errors`.
 -->
 <script lang="ts">
   import type { BlockInput } from "../../types";

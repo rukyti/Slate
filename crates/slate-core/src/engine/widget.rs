@@ -12,6 +12,15 @@ use crate::time::{fmt_date, fmt_utc};
 use super::common::Env;
 use super::rows::{map_occurrence, OCC_SELECT};
 
+/// Ids for the widget, one indexed branch each. A period is at most 31 days, so the
+/// scheduled date bound only narrows the scan.
+pub(crate) const WIDGET_IDS_SQL: &str = "
+    SELECT id FROM occurrences WHERE scheduled_date > date(?2, '-31 days')
+        AND period_start <= ?2 AND period_end > ?2 AND outcome NOT IN ('missed', 'cancelled')
+    UNION ALL SELECT id FROM occurrences WHERE outcome = 'pending' AND period_end <= ?2
+    UNION ALL SELECT id FROM occurrences WHERE resolved_utc >= ?3 AND period_end <= ?2
+        AND +outcome IN ('completed', 'skipped')";
+
 impl Store {
     fn widget_section(&self, env: &Env, section: Section) -> CoreResult<WidgetSection> {
         let (ps, pe) = env.ctx.period_of(section, env.today);
@@ -20,12 +29,11 @@ impl Store {
         let day_start = fmt_utc(env.ctx.day_start(env.today));
         // Current period (except missed/cancelled), earlier periods still pending, and earlier
         // periods resolved today (so a just-ticked carried item stays visible until rollover).
-        let sql = format!("{OCC_SELECT}
-            WHERE o.section = ?1 AND t.archived_utc IS NULL AND (
-                (o.period_start <= ?2 AND o.period_end > ?2 AND o.outcome NOT IN ('missed', 'cancelled'))
-             OR (o.period_end <= ?2 AND o.outcome = 'pending')
-             OR (o.period_end <= ?2 AND o.outcome IN ('completed', 'skipped') AND o.resolved_utc >= ?3))
-            ORDER BY t.display_order, o.scheduled_date, o.id");
+        let sql = format!(
+            "{OCC_SELECT}
+            WHERE o.section = ?1 AND t.archived_utc IS NULL AND o.id IN ({WIDGET_IDS_SQL})
+            ORDER BY t.display_order, o.scheduled_date, o.id"
+        );
         let mut st = self.conn.prepare_cached(&sql)?;
         let rows = st.query_map(params![section.as_str(), today, day_start], |r| {
             map_occurrence(r, env.now, env.today)

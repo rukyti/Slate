@@ -1,8 +1,7 @@
 # Recurrence engine
 
-How Slate turns task definitions into occurrences, and how it resolves them. Code:
-`crates/slate-core/src/engine/` (`recurrence.rs` is pure and holds the rules; `common.rs` generation;
-`tasks.rs`, `actions.rs`, `reconcile.rs`, `widget.rs`, `notify.rs`).
+How tasks turn into occurrences and how those get resolved. Code is in
+`crates/slate-core/src/engine/`; the date rules themselves are in `recurrence.rs`, which is pure.
 
 ## Model
 
@@ -13,17 +12,15 @@ How Slate turns task definitions into occurrences, and how it resolves them. Cod
 - **Occurrence**: one scheduled instance with its own title snapshot, period, deadlines and outcome
   (`pending | completed | skipped | missed | cancelled`). "Overdue" and "delayed" are derived for
   display, never stored. `UNIQUE(task_id, scheduled_date)` makes duplicate generation impossible.
-- **Activity events**: append-only log (created, edited, schedule_changed, completed, uncompleted,
-  skipped, unskipped, delayed, delay_undone, missed, archived, restored, priority_changed, corrected).
+- **Activity events**: an append-only log of everything that happens to a task.
 
 ## Productivity days
 
 A productivity day D runs from `D + reset time` to `D+1 + reset time` in the local zone. With reset 07:00
 an action at 03:00 on the 13th belongs to the 12th. Weeks (start day configurable, Monday by default)
 and calendar months are made of productivity days, so they share the same boundary.
-Local times are resolved in the IANA zone: during a DST gap a nonexistent time moves to the first valid
-instant after the gap; during a fold the earliest instant is used. Days are therefore 23 or 25 hours
-long around DST changes; nothing is skipped or doubled.
+Around DST a time in the gap moves to the first valid instant after it, and in a fold the earlier
+one wins, so days are 23 or 25 hours long and nothing is skipped or doubled.
 
 A **due time earlier than the reset time** means the night after (reset 04:00, due 02:00 on the 12th =
 02:00 on the 13th), so it still belongs to the same productivity day.
@@ -65,11 +62,9 @@ before the first revision, and looks back at most 366 days (long inactivity). Ge
 effective date explicitly. Whole-period schedules additionally never create a second occurrence in a
 period that already has a non-cancelled one (e.g. paused and resumed mid-week).
 
-- **App closed for days / sleep**: the next reconcile catches up on every day in between.
-- **Clock moved back**: nothing is generated for dates that already exist (unique key), nothing is
-  "un-missed"; the widget simply shows the earlier day.
-- **Timezone change**: the context (zone, reset time, week start) is re-evaluated on every call. Each
-  occurrence stores the zone it was scheduled in; existing deadlines keep their absolute UTC instants.
+- **App closed for days / sleep**: the next reconcile catches up.
+- **Clock moved back**: nothing is duplicated or "un-missed"; the widget just shows the earlier day.
+- **Time zone change**: picked up on the next call. Existing deadlines keep their UTC instants.
 
 ## Missed behaviour (settings.tasks.missed_behavior)
 
@@ -88,6 +83,8 @@ Every action runs in one transaction, appends an event and records "data changed
 - **Complete** (pending only): `completed_utc = now`, `completed_day = productivity day of now`,
   `completed_late = now > effective deadline`. **Uncomplete** reverts to pending.
 - **Skip** (optional reason <= 500 chars) / **unskip**.
+- Reopening (uncomplete, unskip, correct to pending) keeps `actionable_until` at least at the end of
+  today, so an ended occurrence is not missed again at the next reconcile.
 - **Delay** (pending only), new effective deadline:
   1 hour / 3 hours = now + 1h / 3h; Tomorrow = due time on tomorrow's productivity day (end of tomorrow
   without a due time); Next week = the current deadline's day + 7 (same rule); Custom = any instant in
@@ -125,15 +122,13 @@ Pending occurrences past `actionable_until` form the separate overdue group. Ord
 scheduled date; with "completed at bottom" completed/skipped items go last. `completed/total` count
 only the current period's items; skipped and cancelled are excluded from the total.
 
-## Notifications and wake-ups
+## Notifications
 
-`due_notifications()` is empty when notifications are disabled or during quiet hours (the window may wrap
-midnight). Kinds: `reminder` (reminder time passed within the last 6h), `deadline` (due-time tasks within
-the lead time before the effective deadline; keyed by uuid + deadline so a delay can notify once more),
-`overdue` (optional, deadline passed within the last 24h, once per occurrence), `daily_summary` (once per
-productivity day after the configured time; "N tasks today, M overdue"). Delivered keys are stored in
-`reminder_deliveries`; titles only, never notes.
+Nothing is sent when notifications are off or during quiet hours (which can wrap midnight).
+Kinds: `reminder` (reminder time passed in the last 6h), `deadline` (within the lead time before
+the effective deadline; a delay can notify once more), `overdue` (optional, once per
+occurrence) and `daily_summary` (once a day, "N tasks today, M overdue"). Sent ones are recorded
+in `reminder_deliveries`. Notifications show titles, never notes.
 
-`next_wakeup()` is the earliest future instant among: next day boundary, pending `actionable_until` and
-effective deadlines, reminder times, deadline-lead times, the next daily summary, and the end of quiet
-hours when something is waiting. The scheduler sleeps until then and reconciles.
+`next_wakeup()` is the earliest of these, the next day boundary, and any pending deadline or
+`actionable_until`. The scheduler sleeps until then and reconciles.

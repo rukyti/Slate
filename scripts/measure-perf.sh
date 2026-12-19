@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-# measure-perf.sh: idle CPU / memory / cold-start measurement for Slate on Linux.
-#
-# Measures the WHOLE process tree (slate + WebKitWebProcess / WebKitNetworkProcess and any
-# other descendants, found through /proc parent links), sampling once per interval:
-#   * CPU: utime+stime deltas from /proc/<pid>/stat, averaged over the window
-#   * Memory: /proc/<pid>/smaps_rollup -> RSS, PSS, USS (Private_Clean+Private_Dirty), shared
-#   * Cold start: time from exec to the first *viewable* X11 window owned by the root pid
-#     (xdotool polling; X11/XWayland/Xvfb only, see docs/PERFORMANCE.md for limits)
-#
-# Output: markdown table on stdout, plus <out>/perf-<timestamp>.md and .json.
-# Requires: bash, python3, procfs. Optional: xdotool (startup), xvfb-run (--xvfb).
-#
+# Idle CPU / memory / cold-start measurement for Slate on Linux. Measures the whole process
+# tree (WebKit children included). Writes a markdown table to stdout plus .md/.json in --out.
+# Requires bash, python3, procfs; optional xdotool (startup time) and xvfb-run (--xvfb).
 # Usage:
 #   scripts/measure-perf.sh [options] -- /path/to/slate [args...]
 #   scripts/measure-perf.sh [options] --attach <pid>
@@ -71,7 +62,7 @@ DISPLAY_KIND="${XDG_SESSION_TYPE:-unknown}"
 
 cleanup() {
   if [[ -n "$LAUNCHED_PID" && "$KEEP" -eq 0 ]]; then
-    # Terminate the whole tree we started (children first is not required; SIGTERM the group).
+    # SIGTERM the whole process group we started.
     kill -TERM -- "-$LAUNCHED_PID" 2>/dev/null || kill -TERM "$LAUNCHED_PID" 2>/dev/null || true
     sleep 1
     kill -KILL -- "-$LAUNCHED_PID" 2>/dev/null || true

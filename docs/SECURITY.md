@@ -1,24 +1,13 @@
 # Security
 
-Slate is an offline desktop app that handles personal but low-sensitivity data: task lists.
-The main goals are that **content shown in the WebView can never gain more power than the
-UI needs**, and that **imported or restored files cannot corrupt or exfiltrate data**.
+Slate is an offline app holding task lists. What I care about: whatever shows up in the
+webview can't do more than the UI needs, and imported or restored files can't corrupt your
+data. Someone already running code as your user, or sitting at your unlocked machine, is out
+of scope.
 
-## Threat model (in scope)
+## Webview
 
-- Malicious or malformed content in task titles, notes, or imported JSON / restored backup
-  files (script injection, SQL injection, oversized input, schema confusion).
-- CSV exports opened in spreadsheet software (formula injection).
-- Accidental data loss: failed migrations, partial writes, restoring a bad file.
-
-Out of scope: an attacker who already runs code as your OS user, who can read the database
-directly, and physical access to an unlocked machine.
-
-## WebView hardening
-
-- **No remote content.** The frontend is bundled into the binary and served over Tauri's
-  custom protocol, and production builds have no dev server.
-- **Content Security Policy** (`src-tauri/tauri.conf.json`):
+- Only bundled files are loaded; there's no remote content. The CSP (`tauri.conf.json`) is:
 
   ```
   default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
@@ -26,79 +15,44 @@ directly, and physical access to an unlocked machine.
   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   ```
 
-  This rules out inline scripts, `eval`, remote scripts, styles, fonts and images, iframes,
-  plugins and form posts. `style-src 'unsafe-inline'` is allowed for component-scoped styles
-  and style attributes such as progress widths and theme variables. CSS cannot execute
-  script.
-- `withGlobalTauri: false` (no `window.__TAURI__` global) and `freezePrototype: true`, which
-  guards against prototype-pollution gadgets reaching the IPC layer.
-- **User text is rendered as plain text only.** Svelte's `{@html}` is never used for user
-  content, so titles and notes cannot inject markup.
+  `'unsafe-inline'` is for styles only (component styles, widths, theme variables).
+- `withGlobalTauri: false` and `freezePrototype: true`.
+- Task text is always rendered as plain text. Note text is a small HTML subset that's
+  sanitised in the frontend before it's shown and again in Rust when it's saved.
 
-## Minimal Tauri capabilities
+## Capabilities
 
-`src-tauri/capabilities/default.json` grants the three windows (`widget`, `master`,
-`quickadd`) only:
+The windows only get what their own chrome needs: listen for events, drag, resize, close,
+zoom, the context menu, minimise / maximise, and set size for the widget and quick add
+(`src-tauri/capabilities/`). No filesystem, shell, opener, HTTP or process permissions. Every
+data access goes through Slate's own commands, and file paths come from native dialogs or
+from Rust, never from the frontend.
 
-- `core:event:allow-listen` / `allow-unlisten`, to receive `slate://changed`
-- `core:window:allow-start-dragging`, `allow-start-resize-dragging`, `allow-close`,
-  `allow-hide`, `allow-set-focus`, for the frameless widget chrome
+## Rust side
 
-The frontend has **no** filesystem, shell, process, opener, HTTP or clipboard-manager
-permissions. If native file pickers are invoked from the frontend (the `@tauri-apps/plugin-dialog`
-package is a dependency), only the dialog permissions themselves (`dialog:allow-open`,
-`dialog:allow-save`, `dialog:allow-message`, `dialog:allow-ask`) may be added. A dialog only
-returns a path the user picked, and the file I/O still happens in a Rust command. Any change
-to the capability file must be listed here. All data access goes through Slate's own `#[tauri::command]`
-functions. Any file paths those functions use come from native dialogs or app directories
-resolved in Rust. The frontend never passes arbitrary paths. Opening the data folder is done
-in Rust with a path computed in Rust.
-
-## Rust-side validation
-
-- Every command validates its arguments: string length limits, enum values, date and time
-  formats, id existence, and sane ranges such as reset hour, retention count and opacity. It
-  returns typed errors (`code` and `message`) instead of panicking.
-- **All SQL is parameterised** (rusqlite `params!`). There is no string-built SQL from user
-  input, and the frontend cannot send SQL.
-- Mutations run inside transactions. Uniqueness constraints (for example one occurrence per
-  task per period) make reconciliation idempotent even if it runs twice.
-- **Import and restore** are validated before anything changes. Slate checks the JSON schema
-  version and structure, and for backups the SQLite header, `PRAGMA integrity_check` and
-  schema version compatibility. It then takes a safety backup of the current database,
-  applies the change transactionally, and asks the user to confirm. A failed restore leaves
-  the current database untouched. Details are in [DATA.md](DATA.md).
-- Slate never recreates an empty database over an existing file that fails to open. It
-  enters recovery mode instead.
-
-## CSV formula-injection protection
-
-When exporting CSV, any cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return
-is prefixed with a single quote (`'`), so spreadsheet software treats it as text and not as
-a formula. Fields are quoted according to RFC 4180.
-
-## Logging
-
-Logs record errors, migrations, scheduler wake-ups and platform capability detection. **They
-never include task titles, notes, or delay/skip reasons**, only ids, counts, durations and
-error codes, so logs can be attached to bug reports safely.
+- Every command checks its arguments (lengths, enums, dates, ranges) and returns a typed error
+  instead of panicking.
+- All SQL is parameterised. Mutations run in transactions, and unique keys make reconcile
+  safe to run twice.
+- Import and restore validate everything first, take a safety backup and then apply in one
+  transaction. See [DATA.md](DATA.md).
+- A database that fails to open is never replaced with an empty one.
+- CSV cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'`.
+- Logs hold ids, counts and error codes only, never task titles, notes or reasons, so they're
+  safe to attach to a bug report.
 
 ## Data at rest
 
-The SQLite database and its backups are **not encrypted**. They rely on your OS account's
-file permissions (per-user `%APPDATA%` on Windows, your home directory's permissions on
-Linux). If you need encryption at rest, use full-disk encryption
-(BitLocker, LUKS) or an encrypted home directory.
+The database and backups aren't encrypted; they rely on your account's file permissions. Use
+BitLocker or LUKS if you need more.
 
-## Distribution integrity
+## Releases
 
-- Release builds are **not code-signed** (no Authenticode on Windows, no signed repository
-  on Linux). Verify downloads with the `SHA256SUMS-*.txt` files published next to them.
-- CI builds the installers from a tagged commit on GitHub-hosted runners
-  (`.github/workflows/release.yml`) without third-party secrets.
-- The Windows NSIS installer is per-user and never requests elevation.
+Installers aren't code-signed. They're built from tags on GitHub-hosted runners
+(`.github/workflows/release.yml`) with no extra secrets, and each release has `SHA256SUMS`
+files. The NSIS installer never asks for admin.
 
-## Reporting a vulnerability
+## Reporting a problem
 
-Until a public repository and a security contact exist, report issues privately to the
-maintainer instead of in a public issue. Please don't include your own task data in reports.
+Please use GitHub's private "Report a vulnerability" option on the repo rather than a public
+issue, and leave your own task data out of it.

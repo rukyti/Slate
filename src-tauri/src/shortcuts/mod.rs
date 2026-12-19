@@ -1,9 +1,5 @@
-//! Global shortcuts (Rust side only; the frontend gets no global-shortcut permissions).
-//!
-//! Registration goes through tauri-plugin-global-shortcut, which dispatches to the main
-//! thread and waits. To avoid deadlocks the registry's table lock is never held across a
-//! plugin call (the hotkey handler, which may run on the main thread, reads the table).
-//! A separate `op` mutex serialises whole sync/test operations.
+//! Global shortcuts (Rust side only). The plugin dispatches to the main thread and waits, so
+//! the table lock is never held across a plugin call; `op` serialises whole operations.
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Mutex;

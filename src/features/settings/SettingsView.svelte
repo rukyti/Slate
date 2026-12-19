@@ -1,9 +1,6 @@
 <!--
-  Settings (Slate Retro, simpler pass): one scrolling page, auto-saved on change through the
-  shared settings store (no Save button). Groups have a bold heading over a hairline, in two
-  columns: the essentials first (as in the design), then Tasks, Notifications, Widget
-  details, Date & time, Data & backup and About. The old section names (notifications,
-  data, backup, about) scroll to their group.
+  Settings page, auto-saved on change through the settings store. Legacy section names
+  (notifications, data, backup, about) scroll to their group.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";

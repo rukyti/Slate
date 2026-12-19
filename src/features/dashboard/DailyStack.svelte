@@ -1,7 +1,6 @@
 <!--
-  Daily completion as stacked flat blocks: ink = completed, mid tone = missed, light tone =
-  skipped, dashed outline = open. Small counts draw one block per occurrence; larger counts scale.
-  Long ranges are grouped into weeks or months. A data table mirrors it for screen readers.
+  Daily completion as stacked blocks (completed / missed / skipped / open). Long ranges are
+  grouped by week or month. A hidden table mirrors it for screen readers.
 -->
 <script lang="ts">
   import type { DayStat } from "../../types";

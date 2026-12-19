@@ -11,7 +11,7 @@ export type Note = { id: number,
  */
 title: string, 
 /**
- * Sanitised HTML subset (see docs/NOTES.md). Never contains scripts, styles, links or images.
+ * Sanitised HTML subset (see ARCHITECTURE.md). Never contains scripts, styles, links or images.
  */
 contentHtml: string, 
 /**

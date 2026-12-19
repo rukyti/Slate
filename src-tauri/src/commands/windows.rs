@@ -46,8 +46,16 @@ pub fn exit_app(app: AppHandle) -> CmdResult<()> {
 /// log. Only the message and where it happened are sent, capped in length.
 #[tauri::command]
 pub fn log_frontend_error(window: tauri::WebviewWindow, message: String) {
-    let msg: String = message.chars().take(400).collect();
-    log::error!("[{}] {msg}", window.label());
+    log::error!("[{}] {}", window.label(), one_line(&message));
+}
+
+/// Capped, with control characters (newlines) replaced so one error is one log line.
+fn one_line(message: &str) -> String {
+    message
+        .chars()
+        .take(400)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 #[tauri::command(async)]
@@ -120,4 +128,13 @@ pub fn minimize_widget(app: AppHandle) -> CmdResult<()> {
             .map_err(|e| crate::state::invalid(e.to_string()))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn frontend_errors_are_one_line() {
+        assert_eq!(super::one_line("a\nb\r\tc"), "a b  c");
+        assert_eq!(super::one_line(&"x".repeat(500)).len(), 400);
+    }
 }

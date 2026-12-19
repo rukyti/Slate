@@ -1,9 +1,6 @@
-//! Free-form sticky notes (contract: docs/NOTES.md).
-//!
-//! Content is stored as a sanitised HTML subset (`sanitize`) together with a derived plain
-//! text used for search, previews and the title. Each open note is a desktop window labelled
-//! `note-<id>`; its geometry lives in `window_positions` under that label and is removed when
-//! the note is deleted. Archiving closes a note; deleting removes it for good.
+//! Sticky notes. Content is a sanitised HTML subset plus derived plain text for search and
+//! titles. Window geometry lives in `window_positions` under `note-<id>`.
+//! Archiving closes a note; deleting removes it for good.
 pub mod sanitize;
 #[cfg(test)]
 mod tests;

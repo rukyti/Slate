@@ -1,7 +1,9 @@
-//! Sticky notes (contract: docs/NOTES.md, `src/services/api.ts` "sticky notes" block).
+//! Sticky note commands (see the "sticky notes" block in `src/services/api.ts`).
 //! Every change broadcasts the `notes` scope; `note_text_to_task` broadcasts the task scopes.
 //! Commands that open or close windows are async (WebView2 deadlocks when windows are created
 //! from synchronous commands on Windows).
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use slate_core::models::{Note, NoteColor, NoteQuery, Section, Task};
 use tauri::{AppHandle, Manager, State};
 
@@ -89,9 +91,17 @@ pub fn open_note(app: AppHandle, id: i64) -> CmdResult<()> {
     win::open_note(&app, id)
 }
 
+/// The sticky's note. Only the first call of a run may adopt an existing note for a sticky
+/// without one; later reloads just read.
 #[tauri::command(async)]
 pub fn get_widget_note(state: State<'_, AppState>) -> CmdResult<Option<Note>> {
-    state.write(|s| s.take_widget_note())
+    static ADOPTED: AtomicBool = AtomicBool::new(false);
+    if ADOPTED.load(Ordering::SeqCst) {
+        return state.read(|s| s.widget_note());
+    }
+    let note = state.write(|s| s.take_widget_note())?;
+    ADOPTED.store(true, Ordering::SeqCst);
+    Ok(note)
 }
 
 #[tauri::command(async)]

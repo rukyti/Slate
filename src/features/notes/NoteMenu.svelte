@@ -1,8 +1,6 @@
 <!--
-  The "···" menu of a sticky note: colour swatches, Always on top, Convert selection to task
-  (with a Today / This week / This month picker), Open dashboard, Open notes library, Archive note. It is drawn
-  inside the note window (not a native menu) so the swatches can be shown; it stays within the
-  window and scrolls when the note is small. Arrow keys move, Escape closes.
+  The note's "···" menu. Drawn in the window rather than as a native menu so the colour
+  swatches can be shown. Arrow keys move, Escape closes.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";

@@ -1,9 +1,5 @@
-//! Tiny file logger (no extra dependencies).
-//!
-//! Writes to `<data_dir>/logs/slate.log`, rotates at 1 MB keeping one previous file
-//! (`slate.log.1`). Info level in release builds, debug in debug builds; third-party crates
-//! are limited to warnings. Messages must never contain task titles or notes: callers log
-//! ids, counts and error codes only.
+//! Small file logger: `<data_dir>/logs/slate.log`, rotated at 1 MB (one old file kept).
+//! Never log task titles or note text, only ids, counts and error codes.
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};

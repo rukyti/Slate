@@ -1,9 +1,6 @@
 //! Backups, restore, export, import and opening data folders.
-//!
-//! File paths never come from the frontend: dialogs are opened here (tauri-plugin-dialog's
-//! Rust API, on a blocking worker so neither the main thread nor the async runtime is
-//! blocked) and `restore_backup` only accepts the plain file name of a backup that exists in
-//! the backup directory.
+//! File paths never come from the frontend: dialogs are opened here, and `restore_backup`
+//! only takes the file name of a backup that exists in the backup directory.
 use std::path::{Path, PathBuf};
 
 use slate_core::models::{BackupInfo, BackupKind, ExportResult, ImportReport};

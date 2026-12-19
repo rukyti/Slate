@@ -1,8 +1,5 @@
-//! Test fixtures for the reporting queries. Rows are inserted directly with SQL so these
-//! tests do not depend on the engine (task creation / occurrence generation).
-//!
-//! Times are derived from `store.ctx()` (system timezone + settings), so expectations hold
-//! in any zone the tests run in.
+//! Fixtures for the reporting query tests. Rows are inserted with plain SQL so the tests
+//! don't depend on the engine. Times come from `store.ctx()`, so any timezone works.
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};

@@ -1,7 +1,5 @@
 <!--
-  Settings > Appearance > Sticky notes: note colour (the main sticky's colour and the default for
-  new notes; each note keeps its own from its ··· menu), note style and high contrast. Every
-  sticky applies them live through the settings change event.
+  Sticky notes settings: default note colour, note style, high contrast. Applied live.
 -->
 <script lang="ts">
   import type { ContrastMode, NoteColor, NoteStyle, Settings } from "../../types";

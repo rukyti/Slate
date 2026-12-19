@@ -20,10 +20,18 @@ class SettingsStore {
     return this.load();
   }
 
-  /** Apply a partial mutation and persist. Returns normalised settings from Rust. */
-  async update(mutate: (s: Settings) => void) {
-    if (!this.value) await this.load();
-    const next = structuredClone($state.snapshot(this.value!)) as Settings;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  /** Apply a partial mutation to freshly read settings (so changes from other windows
+   *  are kept) and persist. Saves run one at a time. Returns normalised settings. */
+  update(mutate: (s: Settings) => void): Promise<Settings> {
+    const run = this.#queue.then(() => this.#update(mutate));
+    this.#queue = run.catch(() => {});
+    return run;
+  }
+
+  async #update(mutate: (s: Settings) => void) {
+    const next = await api.getSettings();
     mutate(next);
     this.value = next; // optimistic
     try {

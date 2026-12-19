@@ -1,12 +1,5 @@
-/*
-  Sticky note windows (label note-<id>) and the text part of every sticky (NoteText, also in the
-  main sticky), Slate Retro "Simpler pass".
-  The colours are the sticky tokens of widget.css (--w-*, which follow the note style and high
-  contrast settings); the --sn-* names below are aliases for them. The title bar takes the note's
-  colour (--w-bar / --w-bar-fg, set per note by features/widget/theme.ts). Hairlines, square
-  corners, no gradients, no animation. Helvetica/Arimo for text; the font-size setting
-  (data-font-size on <html>) applies.
-*/
+/* Note windows and the text part of every sticky (NoteText). Colours come from the sticky
+   tokens in widget.css; --sn-* are aliases. The title bar colour is set per note by theme.ts. */
 :root:is([data-window="widget"], [data-window^="note-"]) {
   --sn-font: "Helvetica Neue", Helvetica, Arimo, Arial, "Liberation Sans", sans-serif;
   --sn-bg: var(--w-surface);

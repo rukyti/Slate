@@ -1,41 +1,7 @@
-//! Windows desktop integration. UNTESTED ON REAL WINDOWS in the build environment: this
-//! code is type-checked with `cargo clippy --target x86_64-pc-windows-gnu` only.
-//!
-//! Approach (no Explorer injection, no reparenting into WorkerW, no change to any user
-//! setting; everything is undone when the mode changes or the window closes):
-//!
-//! * Bottom of the z-order: tao's `always_on_bottom` places the window at `HWND_BOTTOM` and
-//!   rewrites `hwndInsertAfter` to `HWND_BOTTOM` in every `WM_WINDOWPOSCHANGING`, so dragging
-//!   the widget or another app's activity never raises it.
-//! * Bottom and Desktop mode add an out-of-context `SetWinEventHook` (no DLL, runs on our main
-//!   thread's message loop) for `EVENT_SYSTEM_FOREGROUND`:
-//!     - when one of our windows becomes foreground (click, Alt+Tab, taskbar), the widget and
-//!       every bottom-pinned note are lifted: keep-below is cleared (otherwise tao would push
-//!       the activated window straight back down) and they move to `HWND_TOP` without being
-//!       activated;
-//!     - when another application becomes foreground, Bottom-mode windows go back to
-//!       `HWND_BOTTOM`; Slate's own unregistered windows (dashboard, quick add, dialogs) leave
-//!       the layers alone.
-//! * Desktop mode is not pinned to the bottom (that hid notes from view as soon as another
-//!   app was used): it is an ordinary window that also handles Show desktop, plus
-//!   `EVENT_SYSTEM_MINIMIZESTART` for our own process:
-//!     - when the desktop (`Progman`/`WorkerW`) becomes the foreground window and no other
-//!       visible, non-minimised application window overlaps the widget (i.e. Show desktop /
-//!       Win+D, or the user clicked an empty desktop), the widget is temporarily made topmost
-//!       with `SWP_NOACTIVATE` so it is visible over the shown desktop;
-//!     - as soon as another application becomes foreground, it drops back just under it;
-//!     - if the system minimises the widget, it is restored with `SW_SHOWNOACTIVATE`.
-//!
-//!   Being topmost while nothing else overlaps it never obstructs anything.
-//!
-//! The widget keeps its taskbar button; notes have none (tao's `skip_taskbar` removes the
-//! button through `ITaskbarList`, without `WS_EX_TOOLWINDOW`), and both appear in Alt+Tab.
-//!
-//! Sticky-note windows (`note-<id>`) get exactly the same treatment as the widget unless the
-//! note is "always on top" (then: topmost, no hooks). Every layered window is kept in one
-//! registry; each hook is installed while at least one registered window needs it, and each
-//! window is raised over the shown desktop on its own (a note only if nothing else overlaps
-//! that note).
+//! Windows desktop layering for the widget and sticky notes.
+//! Bottom mode pins windows to HWND_BOTTOM; Bottom and Desktop modes use a WinEvent hook to
+//! lift our windows when one of them is activated and to keep them visible over Show desktop.
+//! Nothing is injected into Explorer and everything is undone when the mode changes.
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
@@ -178,10 +144,6 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
 pub fn window_destroyed(label: &str) {
     entries().retain(|e| e.label != label);
     sync_hooks();
-}
-
-pub fn widget_destroyed() {
-    window_destroyed("widget");
 }
 
 /// The foreground hook is needed while any window is in Bottom or Desktop mode, the minimise
@@ -386,6 +348,8 @@ unsafe extern "system" fn win_event(
     }
     match event {
         EVENT_SYSTEM_FOREGROUND => {
+            // A minimise flag that never got used must not let a later Show desktop through.
+            USER_MINIMIZE.store(0, Ordering::SeqCst);
             if let Some(active) = all.iter().find(|e| e.hwnd() == hwnd) {
                 if !active.bottom {
                     return;
@@ -413,11 +377,18 @@ unsafe extern "system" fn win_event(
                 for e in all.iter().filter(|e| e.raised || e.lifted) {
                     sink(e, hwnd);
                 }
+            } else {
+                // Our dashboard or quick add: drop the Show-desktop topmost so it isn't covered.
+                for e in all.iter().filter(|e| e.raised) {
+                    sink(e, hwnd);
+                }
             }
         }
         EVENT_SYSTEM_MINIMIZESTART if all.iter().any(|e| e.hwnd() == hwnd && e.desktop) => {
-            // A minimise from the title-bar key or the taskbar is kept.
-            if USER_MINIMIZE.swap(0, Ordering::SeqCst) == hwnd as isize {
+            // Kept when the user asked: the title-bar key, or a taskbar click / Win+Down while
+            // it is the active window. Show desktop minimises it while something else is active.
+            let flagged = USER_MINIMIZE.swap(0, Ordering::SeqCst) == hwnd as isize;
+            if flagged || GetForegroundWindow() == hwnd {
                 return;
             }
             ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);

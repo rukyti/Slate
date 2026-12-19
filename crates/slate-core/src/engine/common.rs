@@ -325,7 +325,6 @@ pub(crate) struct OccCore {
     pub task_id: Id,
     pub outcome: String,
     pub scheduled_date: NaiveDate,
-    pub deadline_day: NaiveDate,
     pub effective_deadline: DateTime<Utc>,
     pub actionable_until: DateTime<Utc>,
     pub due_time: Option<String>,
@@ -334,7 +333,7 @@ pub(crate) struct OccCore {
 
 pub(crate) fn load_occ_core(conn: &Connection, id: Id) -> CoreResult<OccCore> {
     conn.query_row(
-        "SELECT o.task_id, o.outcome, o.scheduled_date, o.deadline_day, o.effective_deadline_utc,
+        "SELECT o.task_id, o.outcome, o.scheduled_date, o.effective_deadline_utc,
                 o.actionable_until_utc, r.due_time, o.completed_utc
            FROM occurrences o LEFT JOIN schedule_revisions r ON r.id = o.revision_id WHERE o.id = ?1",
         [id],
@@ -342,9 +341,9 @@ pub(crate) fn load_occ_core(conn: &Connection, id: Id) -> CoreResult<OccCore> {
             let ds = |i: usize| -> rusqlite::Result<NaiveDate> { conv(parse_date(&r.get::<_, String>(i)?), i) };
             let ts = |i: usize| -> rusqlite::Result<DateTime<Utc>> { conv(parse_utc(&r.get::<_, String>(i)?), i) };
             Ok(OccCore {
-                task_id: r.get(0)?, outcome: r.get(1)?, scheduled_date: ds(2)?, deadline_day: ds(3)?,
-                effective_deadline: ts(4)?, actionable_until: ts(5)?, due_time: r.get(6)?,
-                completed_utc: r.get::<_, Option<String>>(7)?.map(|s| conv(parse_utc(&s), 7)).transpose()?,
+                task_id: r.get(0)?, outcome: r.get(1)?, scheduled_date: ds(2)?,
+                effective_deadline: ts(3)?, actionable_until: ts(4)?, due_time: r.get(5)?,
+                completed_utc: r.get::<_, Option<String>>(6)?.map(|s| conv(parse_utc(&s), 6)).transpose()?,
             })
         },
     ).optional()?.ok_or_else(|| CoreError::not_found("occurrence"))

@@ -1,10 +1,6 @@
 <!--
-  Thin line glyphs (Windows Sticky Notes style), used by every window: drawn on a 12x12 grid
-  with a 1px stroke in currentColor, so they stay crisp at 10-16px. Decorative: aria-hidden.
-  `fill` parts (the dots of "more" and "grip") are drawn as tiny filled squares.
-  Usage: <LineIcon name="plus" />  <LineIcon name="close" size={10} />
-  "dashboard" (a panel with a sidebar, like the dashboard's layout) is only used to go to the
-  dashboard; "sticky" (a note with a folded corner) only to come back to the sticky.
+  Thin line icons on a 12x12 grid, 1px stroke in currentColor. Decorative (aria-hidden).
+  Usage: <LineIcon name="plus" />
 -->
 <script lang="ts" module>
   export const LINE_ICONS = {

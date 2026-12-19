@@ -1,7 +1,6 @@
 <!--
-  The task list of the selected tab (Today / This week / This month): overdue group, rows,
-  inline edit slots and pointer-based drag reordering (the dragged row is drawn lifted under the
-  pointer, its place stays ghosted, a line marks the drop slot). Styles live in styles/widget.css.
+  Task list for the selected tab: overdue group, rows, inline edit slots and pointer-based
+  drag reordering.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -40,7 +39,7 @@
   let overdueOpen = $state(false);
   let listEl: HTMLDivElement | undefined = $state();
   let drag = $state<{
-    id: number; from: number; startY: number; active: boolean; slot: number; lineY: number;
+    id: number; startY: number; active: boolean; slot: number; lineY: number;
     /** Pointer offset inside the row at pointerdown, and the lifted row's top (list coords). */
     grabY: number; liftY: number;
   } | null>(null);
@@ -70,7 +69,7 @@
       el.setPointerCapture?.(e.pointerId);
       const rowTop = el.closest(".row")?.getBoundingClientRect().top ?? e.clientY;
       drag = {
-        id: o.id, from: visible.findIndex((x) => x.id === o.id), startY: e.clientY, active: false, slot: -1, lineY: 0,
+        id: o.id, startY: e.clientY, active: false, slot: -1, lineY: 0,
         grabY: e.clientY - rowTop, liftY: 0,
       };
     } else if (e.type === "pointermove" && drag) {
@@ -94,8 +93,10 @@
       const d = drag;
       drag = null;
       el.releasePointerCapture?.(e.pointerId);
-      if (d && d.active && e.type === "pointerup" && d.slot >= 0 && d.from >= 0) {
-        commitMove(d.from, slotToIndex(d.from, d.slot));
+      // Resolve the row's index now: the list may have refreshed during the drag.
+      const from = d ? visible.findIndex((x) => x.id === d.id) : -1;
+      if (d && d.active && e.type === "pointerup" && d.slot >= 0 && from >= 0) {
+        commitMove(from, slotToIndex(from, d.slot));
       }
     }
   }

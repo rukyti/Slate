@@ -1,8 +1,5 @@
 <!--
-  Overview (Slate Retro, simpler pass): title with the range in pixel type, a 7 days /
-  30 days / Year segmented control (other ranges in a small menu), "Coming up" (the next
-  seven days), four stats separated by hairlines, a one-line summary of the rest, daily
-  completion blocks, the 12-month heatmap and the "This month" grid.
+  Overview: range picker, coming up, headline stats, daily completion, heatmap, month grid.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -19,10 +16,12 @@
 
   type Sel = RangeKey | (typeof OTHER_RANGES)[number]["value"];
 
-  const today = toDateString(new Date());
+  // Local date until the backend's productivity date arrives (it moves at the reset time).
+  const localToday = toDateString(new Date());
+  let today = $state(localToday);
   let sel = $state<Sel>("7d");
-  let customFrom = $state(addDays(today, -13));
-  let customTo = $state(today);
+  let customFrom = $state(addDays(localToday, -13));
+  let customTo = $state(localToday);
 
   let stats = $state<OverviewStats | null>(null);
   let heat = $state<HeatmapData | null>(null);
@@ -69,16 +68,20 @@
   async function loadUpcoming() {
     const my = ++upToken;
     try {
-      const [view, blocks] = await Promise.all([api.widgetView(), api.commitmentsBetween(today, addDays(today, 6))]);
-      if (my === upToken) upcoming = upcomingDays(view, blocks, view.productivityDate);
+      const view = await api.widgetView();
+      const d = view.productivityDate;
+      const blocks = await api.commitmentsBetween(d, addDays(d, 6));
+      if (my !== upToken) return;
+      today = d;
+      upcoming = upcomingDays(view, blocks, d);
     } catch {
       // The stats error banner covers a failing backend; this section just stays empty.
     }
   }
 
   $effect(() => {
-    // Re-run when the range changes.
-    void sel; void customFrom; void customTo;
+    // Re-run when the range or the productivity date changes.
+    void sel; void customFrom; void customTo; void today;
     void load(false);
   });
 

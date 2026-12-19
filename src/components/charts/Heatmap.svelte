@@ -1,7 +1,5 @@
 <!--
-  Completion heatmap: one square per day, columns are weeks (respecting the configured
-  week start). Five flat tone levels (hairline outline, three tones, ink); days with
-  nothing scheduled are neutral.
+  Completion heatmap: one square per day, one column per week, five tone levels.
 -->
 <script lang="ts">
   import type { DayStat } from "../../types";

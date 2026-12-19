@@ -15,7 +15,8 @@
 
   let { taskId, onclose }: { taskId: number; onclose: () => void } = $props();
 
-  const MORE_SIZE = 50;
+  // Same size as the first page taskDetail returns, so pages line up.
+  const MORE_SIZE = 25;
 
   let detail = $state<TaskDetail | null>(null);
   let history = $state<Occurrence[]>([]);

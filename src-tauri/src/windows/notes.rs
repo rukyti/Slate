@@ -1,18 +1,5 @@
-//! Sticky-note windows (contract: docs/NOTES.md).
-//!
-//! Each open note is its own undecorated window labelled `note-<id>` loading the shared
-//! bundle (`main.ts` routes `note-*` labels to the note app). The database `open` flag is the
-//! source of truth: these helpers keep windows and the flag in step and broadcast the
-//! `notes` scope.
-//!
-//! * Geometry: restored from `window_positions` (`note-<id>`) with the same validation as the
-//!   widget; a new note cascades 28 px from the note it was created from, else from the
-//!   widget, else sits at the top-right of the monitor under the cursor. Moves/resizes are
-//!   saved through the shared debounced `PositionSaver`.
-//! * Layering: `always_on_top` notes are topmost; the others get the widget's desktop-layer
-//!   treatment for `settings.widget.desktop_mode` (`platform::apply_note_layer`).
-//! * Closing (× button, `window.close()`, Alt+F4) hides the note: `open = false`, window
-//!   destroyed, content kept.
+//! Sticky-note windows, one `note-<id>` window per open note.
+//! The database `open` flag is the source of truth; closing a note hides it (content is kept).
 use std::collections::HashMap;
 
 use slate_core::models::{DesktopMode, Note, NoteColor, NoteQuery};
@@ -51,6 +38,18 @@ fn note_windows(app: &AppHandle) -> Vec<(i64, WebviewWindow)> {
         .into_iter()
         .filter_map(|(label, w)| note_id_from_label(&label).map(|id| (id, w)))
         .collect()
+}
+
+/// The main sticky's own note: it is edited there, never in a window of its own.
+fn sticky_note_id(app: &AppHandle) -> Option<i64> {
+    app.state::<AppState>().settings().widget.note_id
+}
+
+/// Open notes that get a window (the sticky's note is left out).
+fn windowed_notes(app: &AppHandle) -> CmdResult<Vec<Note>> {
+    let sticky = sticky_note_id(app);
+    let notes = app.state::<AppState>().read(|s| s.notes_to_reopen())?;
+    Ok(notes.into_iter().filter(|n| Some(n.id) != sticky).collect())
 }
 
 fn desktop_mode(app: &AppHandle) -> DesktopMode {
@@ -234,7 +233,7 @@ pub fn reopen_open_notes(app: &AppHandle) {
     if !state.has_store() {
         return;
     }
-    let notes = match state.read(|s| s.notes_to_reopen()) {
+    let notes = match windowed_notes(app) {
         Ok(n) => n,
         Err(e) => {
             log::warn!("could not list notes to reopen: {}", e.code);
@@ -254,8 +253,7 @@ pub fn reopen_open_notes(app: &AppHandle) {
 /// After the database was replaced (restore): close windows of notes that are no longer
 /// open, open the ones that are, and re-apply layering.
 pub fn sync_windows(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    let open: Vec<Note> = state.read(|s| s.notes_to_reopen()).unwrap_or_default();
+    let open: Vec<Note> = windowed_notes(app).unwrap_or_default();
     for (id, _) in note_windows(app) {
         if !open.iter().any(|n| n.id == id) {
             if let Err(e) = destroy_note_window(app, id, false) {
@@ -330,7 +328,9 @@ pub fn close_note(app: &AppHandle, id: i64) -> CmdResult<()> {
 /// Open every active note (closed ones too) and focus the most recently edited one.
 pub fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
     let state = app.state::<AppState>();
-    let notes = state.read(|s| s.list_notes(&NoteQuery::default()))?;
+    let sticky = sticky_note_id(app);
+    let mut notes = state.read(|s| s.list_notes(&NoteQuery::default()))?;
+    notes.retain(|n| Some(n.id) != sticky);
     let mut changed = false;
     // Oldest first so the most recently edited ends up on top.
     for n in notes.iter().rev() {

@@ -1,10 +1,4 @@
-//! Backups, restore, export and import (see docs/DATA.md for formats and guarantees).
-//!
-//! - `backup`: `VACUUM INTO` snapshots, naming, listing, inspection, retention
-//! - `restore`: online-backup-API restore with a safety backup first
-//! - `export_json` / `import`: versioned JSON document (`format`)
-//! - `export_csv`: spreadsheet export with formula-injection protection
-//! - `fsutil`: temp-file + fsync + atomic rename helpers
+//! Backups, restore, JSON/CSV export and JSON import. Formats are in docs/DATA.md.
 use std::path::Path;
 
 use crate::db::Store;

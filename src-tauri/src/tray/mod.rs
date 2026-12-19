@@ -1,9 +1,5 @@
-//! System tray icon and menu.
-//!
-//! Left click opens/focuses the master window (Windows; on Linux the StatusNotifier host
-//! decides, KDE and most hosts open the menu). If the tray cannot be created or no
-//! StatusNotifier host is present on Linux, `tray_available` stays false and the widget can
-//! never be hidden into nothing (see `windows::hide_guard`).
+//! System tray icon and menu. If the tray can't be created (or Linux has no StatusNotifier
+//! host), `tray_available` stays false so the widget can't be hidden into nothing.
 use std::sync::atomic::Ordering;
 
 use tauri::image::Image;

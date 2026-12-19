@@ -1,167 +1,118 @@
-# Slate architecture
+# How Slate is put together
 
-Slate is a Tauri 2 application. A Rust process owns all state and scheduling, and one small
-Svelte 5 frontend bundle renders three kinds of windows inside the system WebView: WebView2
-on Windows, WebKitGTK on Linux. This document covers how the pieces fit together and why.
+Slate is a Tauri 2 app. One Rust process owns all the state and scheduling, and one Svelte 5
+bundle draws every window inside the system webview (WebView2 on Windows, WebKitGTK on Linux).
 
-Topic documents (owned by the feature areas):
-[docs/RECURRENCE.md](docs/RECURRENCE.md) (scheduling rules),
-[docs/STATISTICS.md](docs/STATISTICS.md) (metric definitions),
-[docs/DATA.md](docs/DATA.md) (schema, backups, import/export),
-[docs/PLATFORM.md](docs/PLATFORM.md) (desktop-layer, tray, shortcuts per OS/session),
-[docs/SECURITY.md](docs/SECURITY.md), [docs/PRIVACY.md](docs/PRIVACY.md),
-[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+More detail lives in `docs/`: [RECURRENCE](docs/RECURRENCE.md) (scheduling rules),
+[STATISTICS](docs/STATISTICS.md), [DATA](docs/DATA.md) (backups, import/export),
+[PLATFORM](docs/PLATFORM.md) (desktop layer, tray, shortcuts), [SECURITY](docs/SECURITY.md)
+and [PERFORMANCE](docs/PERFORMANCE.md).
 
-## Workspace layout
+## Layout
 
 ```
-Cargo.toml                 Cargo workspace (members: crates/slate-core, src-tauri)
-crates/slate-core/         pure Rust core: no GUI, no Tauri, no WebView
-  src/db/                  connection, pragmas, versioned migrations, settings, window positions, categories
-  src/engine/              task definitions, schedule revisions, occurrence generation
-                           (recurrence.rs is pure date math), actions, reconcile, widget view, notifications
-  src/queries/             read-only: statistics, library, calendar, task detail
-  src/data/                backups (SQLite online backup API), restore, JSON/CSV export, JSON import
-  src/models.rs            the Rust <-> TypeScript contract (serde + ts-rs)
-src-tauri/                 desktop shell (the `slate` binary)
-  src/                     commands, scheduler thread, tray, global shortcuts, notifications,
-                           autostart, window lifecycle, platform integration (platform/windows, platform/linux)
-  capabilities/            Tauri permission sets for the frontend
-  icons/                   generated from packaging/icon/*.svg (scripts/gen-icons.sh)
-  tauri.conf.json          app + bundle configuration
-src/                       Svelte 5 + TypeScript frontend (one Vite bundle)
-  main.ts                  picks the app by window label: widget | master | quickadd
-  features/                widget, dashboard (master window), tasks, quickadd, ...
-  services/api.ts          typed wrappers over every Tauri command
-  types/bindings/          TypeScript types generated from models.rs (do not edit)
-tests/                     frontend tests (Vitest + Testing Library)
-packaging/                 icon sources, NSIS hooks, WebView2 variants, Linux desktop entry, Arch PKGBUILD
-scripts/                   gen-bindings.sh, gen-icons.sh, gen-licenses.sh, measure-perf.{sh,ps1}
-.github/workflows/         ci.yml (lint/test on Linux + Windows), release.yml (bundles)
+crates/slate-core/   plain Rust, no GUI
+  src/db/              connection, migrations, settings, window positions
+  src/engine/          tasks, schedule revisions, occurrences, reconcile, widget view, reminders
+  src/queries/         read-only: stats, library, calendar, task detail
+  src/schedule/        weekly commitments, templates, one-off events, deadline conflicts
+  src/data/            backups, restore, JSON/CSV export, JSON import
+  src/models.rs        the Rust <-> TypeScript contract (serde + ts-rs)
+src-tauri/           the `slate` binary: commands, scheduler, tray, shortcuts,
+                     notifications, autostart, windows, platform code
+src/                 Svelte frontend; main.ts picks the app from the window label
+tests/frontend/      Vitest tests
+packaging/           icon sources, NSIS hooks, WebView2 variants, .desktop, PKGBUILD
+scripts/             gen-bindings, gen-icons, gen-licenses, measure-perf
 ```
 
-### Why a separate core crate
+Everything that can be subtly wrong (dates, DST, reconcile, stats, backups) is in
+`slate-core`. It doesn't depend on Tauri or a webview, so `cargo test -p slate-core` is quick,
+runs anywhere, and a fake `Clock` lets tests walk through DST changes and month ends.
 
-All the logic that can be wrong in subtle ways lives in `slate-core`: recurrence, period
-boundaries, DST, reconciliation, statistics and backups. The crate depends on neither Tauri
-nor GTK/WebView2, which gives us:
+## How a change flows
 
-- **Fast, deterministic tests.** `cargo test -p slate-core` builds in seconds without system
-  GUI libraries, and the injectable `Clock` lets tests move through DST changes, month ends
-  and long periods of inactivity.
-- **A narrow surface.** The shell is mostly glue (commands, windows, OS integration), so
-  platform code stays isolated and replaceable.
-- **CI on any runner.** Core tests do not need WebKitGTK or a display.
+1. A component calls a function in `src/services/api.ts`. Each maps to a `#[tauri::command]`
+   with the same name, typed from `src/types/bindings` (generated from `models.rs` with
+   `npm run bindings`; CI fails if they're out of date).
+2. The command validates the input, locks the single `Store` and calls into `slate-core`,
+   which runs parameterised SQL in a transaction.
+3. After any change the shell emits `slate://changed` with a revision number and the affected
+   scopes (`tasks`, `occurrences`, `settings`, `notes`, ...). Open windows re-fetch just those
+   views. The UI never polls.
 
-## Runtime overview
+The frontend never sees SQL or the filesystem. File dialogs and file I/O happen in Rust.
 
-```
- ┌──────────── WebView (one bundle, 1-3 windows) ────────────┐
- │  widget  |  master (on demand)  |  quickadd (on demand)    │
- │  Svelte components -> src/services/api.ts                  │
- └──────────────┬──────────────────────────────▲──────────────┘
-      invoke("snake_case_command", args)        │  event "slate://changed" {revision, scopes}
- ┌──────────────▼──────────────────────────────┴──────────────┐
- │ src-tauri: #[tauri::command] handlers (validate input)     │
- │   -> Mutex<Store> -> slate-core -> SQLite (WAL mode)         │
- │ scheduler thread  · tray · shortcuts · notifications        │
- │ autostart · window/platform integration                    │
- └────────────────────────────────────────────────────────────┘
-```
+## Scheduler
 
-### Data flow
+A thread asks the core for `next_wakeup()` (next day/week/month boundary, reminder or
+deadline) and sleeps until then, capped at 5 minutes. The cap is there because a sleeping
+thread doesn't notice suspend, clock changes or time zone changes. On waking it runs
+`reconcile`, which creates missing occurrences, marks missed ones and sends due reminders.
+Reconcile is idempotent and backed by unique keys, so extra wake-ups are harmless.
 
-1. A component calls a function in `src/services/api.ts`. Each function maps one-to-one to a
-   `#[tauri::command]` with the same snake_case name, and its argument and return types come
-   from `src/types/bindings` (generated from `models.rs` by ts-rs via `npm run bindings`). A
-   contract change is therefore a compile error on both sides rather than a runtime surprise.
-2. The command handler validates the input in Rust (lengths, enums, date ranges) and locks the
-   single `Store` (`Mutex`). It then calls into `slate-core`, which runs parameterised SQL
-   inside a transaction.
-3. After any mutation the shell emits **`slate://changed`** with a monotonically increasing
-   `revision` and the affected `scopes` (`tasks`, `occurrences`, `settings`, `categories`,
-   `data`, `day`). Every open window re-fetches only the views those scopes affect and ignores
-   stale revisions. The UI has no polling and no timers; it changes only in response to events.
-4. The frontend never sees SQL, file paths it did not ask for, or the filesystem. Native
-   dialogs, such as choosing an export file, open from Rust or the dialog plugin, and Rust
-   performs the I/O.
+## Windows
 
-### Scheduler: event-driven, not polling
+- **widget** (the main sticky): created at start and kept, shown and hidden rather than
+  destroyed. Never takes focus on start. Its position is saved and put back on a visible
+  monitor.
+- **master** (the dashboard): created on demand and destroyed on close to free its memory.
+- **quickadd**: a small input, destroyed once saved or cancelled.
+- **`note-<id>`**: one per open sticky note.
 
-A dedicated thread asks the core for `next_wakeup()`: the earliest of the next period
-boundary (daily reset, week start, month start), a pending reminder, or a deadline. It then
-sleeps until that instant, capped at **5 minutes**. When it wakes it runs `reconcile`, which
-creates missing occurrences, marks missed ones and dispatches due notifications idempotently.
-It broadcasts `slate://changed` only if something changed.
+Rust creates every window (`tauri.conf.json` declares none). A single-instance plugin hands a
+second launch over to the running one.
 
-The 5-minute cap is the only periodic wake-up. It exists because a monotonic sleep does not
-notice system suspend, manual clock changes or time-zone changes. On wake, reconcile compares
-wall-clock time with what it expected and catches up. Reconcile is idempotent and enforced
-by database uniqueness constraints, so extra wake-ups cannot duplicate occurrences. A wake-up
-that finds nothing to do costs one indexed query.
+## Sticky notes
 
-### Window lifecycle
+Notes are rows in the `notes` table (HTML content, derived plain text, colour, always on top,
+open, archived, `tasks_open`). Positions go in `window_positions` under `note-<id>`. Content is
+capped at 200 KB and limited to a small HTML subset (`div p br b strong i em u s strike ul ol
+li span`, plus `data-checked` on `li` and `class="checklist"` on `ul`). It's sanitised in
+`src/features/notes/sanitize.ts` before saving and showing, and again in Rust on save. The
+title is the first non-empty line.
 
-- **widget**: created at startup and kept for the app's lifetime (hide/show rather than
-  destroy). It does not take focus at startup, its position and size are persisted with a
-  debounce, and it is restored onto a visible monitor if its saved monitor is gone. Desktop
-  placement is platform-specific (see [docs/PLATFORM.md](docs/PLATFORM.md)).
-- **master**: created on demand (tray, shortcut, widget button) and **destroyed on close**,
-  so its WebView memory is released. Closing it leaves the widget and tray running.
-- **quickadd**: a small focused input created by the global shortcut or tray and destroyed
-  once it is saved or cancelled.
-- All windows load the same bundle, and `main.ts` mounts the matching app from the window
-  label. `tauri.conf.json` declares no windows (`app.windows: []`); Rust creates them all.
-- A single-instance plugin focuses the running instance instead of starting a second one.
-  Exit from the tray terminates all Slate processes, including the WebView helpers.
+The main sticky's text is an ordinary note too (`settings.widget.noteId`), created the first
+time you type in it, so search, backups and the Notes page cover it. Every sticky shares the
+same layout: a title bar in the note colour, today's tasks folded underneath, then the text.
 
-### Generated TypeScript types
+## Weekly schedule
 
-`models.rs` structs derive `ts_rs::TS`. `scripts/gen-bindings.sh` runs the export test and
-writes `src/types/bindings/*.ts`, mapping `i64` to `number` because ids and counters stay
-below 2^53. CI regenerates the bindings and fails if they differ from the committed files.
+Weeks are keyed by their ISO Monday. A week resolves to its own customised copy if there is
+one, otherwise the default template, otherwise nothing. A customised week with no blocks is a
+deliberate week off. Blocks are plain calendar times ("Fri 07:00-15:00"), independent of the
+day reset, and an end before the start runs past midnight. One-off events (`schedule_events`)
+sit on a date on top of whatever the week resolves to.
 
-## Security model (summary)
+`check_deadline` compares a deadline with the blocks on that day and the day before:
+`overlaps` (inside a block), `tight` (a block ends within an hour before or starts within an
+hour after), or `same_day`. Messages never include task text.
 
-Full details are in [docs/SECURITY.md](docs/SECURITY.md).
+## Security in short
 
-- The WebView loads only bundled assets. The CSP is
-  `default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; …`,
-  so there is no remote content, no inline script and no eval. `freezePrototype` is on.
-- **Minimal capabilities**: the frontend can listen to events and move, resize, close, hide
-  or focus its own window. It has **no** `fs`, `shell`, `opener`, `http` or process
-  permissions. Everything else goes through Slate's own validated commands.
-- Input is validated in Rust, SQL is parameterised, and user text is rendered as plain text
-  only (no `{@html}`). CSV export neutralises formula injection, and logs never contain task
-  titles or notes.
-- The SQLite database is not encrypted; it is protected only by the user's OS account.
+No remote content, a strict CSP, no inline scripts, and minimal window capabilities: no fs,
+shell, opener or HTTP access from the frontend. Input is validated in Rust, SQL is
+parameterised, CSV export guards against formulas, and logs never contain task text. The
+database isn't encrypted. Details in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Packaging
 
-- `tauri.conf.json → bundle`: NSIS (per-user, `currentUser`, no admin), MSI (WiX, per-machine),
-  deb, rpm, AppImage. WebView2 uses `downloadBootstrapper` by default (prefers the system
-  runtime). `packaging/windows/tauri.offline.conf.json` and `tauri.fixed-runtime.conf.json` are
-  merged with `--config` for offline variants.
-- `packaging/windows/hooks.nsh`: makes the desktop shortcut opt-in, and on uninstall removes
-  the HKCU autostart value and Task Manager's StartupApproved state. User data is removed only
-  if the user ticks Tauri's "Delete the application data" box.
-- `packaging/linux/`: desktop entry (and the Handlebars template Tauri uses for deb/rpm).
-  `packaging/arch/PKGBUILD` builds from source.
-- Release builds use `opt-level = "s"`, LTO, `codegen-units = 1`, `panic = "abort"` and
-  `strip`, to keep binaries small. Installers are **not code-signed**.
+NSIS (per user, no admin), MSI (per machine), deb, AppImage, and a PKGBUILD in
+`packaging/arch/`. `packaging/windows/hooks.nsh` makes the desktop shortcut optional and
+cleans up the autostart entry on uninstall. Release builds use `opt-level = "s"`, LTO, one
+codegen unit, `panic = "abort"` and strip. Installers aren't signed.
 
-## Dependency policy
+## Dependencies
 
-The dependency tree is kept small. Heavy additions (UI kits, chart libraries, ORMs,
-async runtimes beyond what Tauri brings) need a note here explaining why.
-Current notable choices:
+I keep the tree small. Anything heavy (UI kits, chart libraries, ORMs, extra async runtimes)
+needs a good reason.
 
 | Dependency | Why |
 |---|---|
-| `rusqlite` (bundled SQLite) | One known SQLite version on every platform, with the online backup API. No ORM. |
-| `chrono`, `chrono-tz`, `iana-time-zone` | Correct local-time and DST handling for scheduling. |
-| `ts-rs` | Generated TS types keep the IPC contract honest. |
-| Tauri plugins: single-instance, global-shortcut, notification, autostart, dialog, opener | Native OS integration without our own platform code. `opener` is used from Rust only (open data folder); the frontend has no opener permission. |
-| `svelte` (compiled away) | Small runtime, no virtual DOM, and reactive updates touch only the affected nodes. |
+| `rusqlite` (bundled SQLite) | same SQLite everywhere, online backup API, no ORM |
+| `chrono`, `chrono-tz`, `iana-time-zone` | local time and DST done properly |
+| `ts-rs` | generated TS types keep the IPC contract honest |
+| Tauri plugins: single-instance, global-shortcut, notification, autostart, dialog, opener | OS integration without my own platform code; `opener` is Rust-only |
+| `svelte` | compiles away, small runtime |
 
-Charts are plain SVG/CSS, and there are no web fonts (system UI fonts only).
+Charts are plain SVG/CSS. The only bundled font is DotGothic16, for numbers and dates.

@@ -116,11 +116,11 @@ impl Store {
         }
         if n.overdue_reminders {
             let since = fmt_utc(env.now - Duration::hours(OVERDUE_GRACE_HOURS));
-            let sql = format!("{BASE} AND o.effective_deadline_utc <= ?2 AND o.effective_deadline_utc > ?3 AND {not_delivered} o.uuid) ORDER BY o.effective_deadline_utc");
-            for (id, uuid, title, _) in query("overdue", &sql, now_s.clone(), since)? {
+            let sql = format!("{BASE} AND o.effective_deadline_utc <= ?2 AND o.effective_deadline_utc > ?3 AND {not_delivered} o.uuid || ':' || o.effective_deadline_utc) ORDER BY o.effective_deadline_utc");
+            for (id, uuid, title, dl) in query("overdue", &sql, now_s.clone(), since)? {
                 out.push(PendingNotification {
                     kind: "overdue",
-                    target_key: uuid,
+                    target_key: format!("{uuid}:{dl}"),
                     occurrence_id: Some(id),
                     title,
                     body: "Overdue".into(),

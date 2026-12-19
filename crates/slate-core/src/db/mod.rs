@@ -1,12 +1,5 @@
-//! SQLite store: connection setup, migrations, integrity checks and small shared helpers.
-//!
-//! `Store` is the single authoritative owner of persistent state. Functionality is split
-//! across modules as separate `impl Store` blocks:
-//!   - `engine::*`   task definitions, schedule revisions, occurrence generation, actions, widget view
-//!   - `queries::*`  statistics, library, calendar, task detail
-//!   - `data::*`     backups, restore, JSON/CSV export, JSON import
-//!   - `schedule::*` personal weekly schedule and deadline conflicts
-//!   - `notes::*`    free-form sticky notes
+//! SQLite store: connection setup, migrations, integrity checks and shared helpers.
+//! Other modules (engine, queries, data, schedule, notes) add their own `impl Store` blocks.
 mod migrations;
 
 pub use migrations::{CURRENT_SCHEMA_VERSION, MIGRATIONS};
@@ -165,13 +158,19 @@ impl Store {
                 r.get(0)
             })
             .optional()?;
-        Ok(match raw {
-            // Unknown/missing fields fall back to defaults (serde(default)), so older files keep working.
-            Some(s) => serde_json::from_str(&s).unwrap_or_else(|e| {
-                log::warn!("settings unreadable, using defaults: {e}");
+        // Unknown/missing fields fall back to defaults (serde(default)), so older files keep working.
+        let Some(s) = raw else {
+            return Ok(Settings::default());
+        };
+        Ok(match serde_json::from_str(&s) {
+            Ok(v) => v,
+            Err(e) => {
+                log::warn!(
+                    "settings unreadable, using defaults (kept as meta settings_unreadable): {e}"
+                );
+                self.meta_set("settings_unreadable", &s)?;
                 Settings::default()
-            }),
-            None => Settings::default(),
+            }
         })
     }
 

@@ -1,7 +1,5 @@
 <!--
-  Master window sidebar: dark "New task" key, the global search field (Ctrl+F focuses it) and
-  the flat navigation, with Settings pinned to the bottom. Arrow keys move between nav items.
-  Collapses to icons when the window is narrow (the search field expands while focused).
+  Master window sidebar: New task, search (Ctrl+F), navigation. Collapses to icons when narrow.
 -->
 <script lang="ts">
   import PixelIcon from "./PixelIcon.svelte";

@@ -1,8 +1,6 @@
 <!--
-  Widget title bar (Windows Sticky Notes style): a thin bar in the accent colour. Left: "+"
-  (add a task). Right, in order: the lock key (only when locked), "Open dashboard" (the mode
-  key, immediately left of the window keys), minimise, "···" menu and close. The whole bar
-  except the keys is the window drag region, unless the position is locked.
+  Widget title bar: "+" on the left; lock, dashboard, minimise, menu and close on the right.
+  The rest of the bar is the drag region unless the position is locked.
 -->
 <script lang="ts">
   import LineIcon from "../../components/LineIcon.svelte";

@@ -1,10 +1,5 @@
-// Sticky-note HTML sanitiser: the exact allowlist from docs/NOTES.md. Used before saving and
-// before anything is rendered with innerHTML. Parsing happens in an inert document (DOMParser),
-// so nothing in the input runs or loads; the output is rebuilt node by node, never copied.
-//
-//   tags:        div p br b strong i em u s strike ul ol li span
-//   attributes:  data-checked="true|false" on li; class="checklist" on ul. Nothing else.
-//   other tags:  removed, their text kept. <script> and <style> go with their contents.
+// Note HTML sanitiser, same allowlist as slate-core's notes/sanitize.rs. Runs before saving and
+// before any innerHTML. Parses in an inert DOMParser document and rebuilds node by node.
 
 const ALLOWED = new Set(["div", "p", "br", "b", "strong", "i", "em", "u", "s", "strike", "ul", "ol", "li", "span"]);
 const DROP_WITH_CONTENT = new Set(["script", "style"]);

@@ -11,6 +11,7 @@ use super::common::DAY_AGG_SQL;
 use super::stats::STREAK_SQL;
 use super::test_support::Fx;
 use crate::db::Store;
+use crate::engine::widget::WIDGET_IDS_SQL;
 use crate::models::*;
 use crate::time::{fmt_date, fmt_utc, FixedClock};
 
@@ -42,6 +43,15 @@ fn query_plans_use_indexes() {
         let p = plan(c, sql, *n);
         assert!(p.contains(index), "expected {index} in plan for {sql}: {p}");
     }
+    let p = plan(c, WIDGET_IDS_SQL, 3);
+    for index in [
+        "idx_occ_scheduled",
+        "idx_occ_outcome_actionable",
+        "idx_occ_resolved",
+    ] {
+        assert!(p.contains(index), "expected {index} in widget plan: {p}");
+    }
+    assert!(!p.contains("SCAN occurrences"), "widget plan scans: {p}");
 }
 
 /// Deterministic pseudo-random numbers (no extra dependency).

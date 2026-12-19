@@ -1,19 +1,7 @@
-//! Event-driven scheduler: one background thread, no polling.
-//!
-//! Each pass: lock store -> `reconcile()` -> collect due notifications (recording each one
-//! *before* showing it, so a notification is delivered at most once even if the app crashes
-//! between the two steps) -> `auto_backup_if_needed()` -> `next_wakeup()` -> unlock. Then
-//! notifications are shown and a change is broadcast if reconcile created or closed
-//! occurrences or the productivity day rolled over.
-//!
-//! The thread then sleeps on a condvar until `min(next_wakeup, now + 5 min)` or until woken
-//! (mutations, settings changes, window focus/visibility). The 5-minute cap exists only to
-//! notice system sleep/resume and wall-clock changes: `Condvar::wait_timeout` measures a
-//! monotonic duration, which does not advance while the machine is suspended and does not
-//! follow manual clock or timezone changes, so a single long wait could overshoot a day
-//! boundary by the length of the suspend. A cheap pass every 5 minutes bounds that error.
+//! Scheduler thread: reconcile, fire due notifications, auto-backup, then sleep until the next
+//! wakeup. Sleep is capped at 5 minutes because the condvar timeout doesn't advance during
+//! suspend or follow clock changes.
 use std::sync::{Arc, Condvar, Mutex};
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -39,7 +27,6 @@ struct Signal {
 #[derive(Clone, Default)]
 pub struct Scheduler {
     inner: Arc<(Mutex<Signal>, Condvar)>,
-    thread: Arc<Mutex<Option<JoinHandle<()>>>>,
 }
 
 impl Scheduler {
@@ -65,9 +52,8 @@ impl Scheduler {
         let spawned = std::thread::Builder::new()
             .name("slate-scheduler".into())
             .spawn(move || run(app, inner));
-        match spawned {
-            Ok(h) => *lock(&self.thread) = Some(h),
-            Err(e) => log::error!("could not start scheduler thread: {e}"),
+        if let Err(e) = spawned {
+            log::error!("could not start scheduler thread: {e}");
         }
     }
 }

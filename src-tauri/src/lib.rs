@@ -51,16 +51,28 @@ pub fn run_action(app: &AppHandle, action: ShortcutAction) {
     }
 }
 
-/// Orderly shutdown: persist pending window geometry, stop background threads, exit.
+/// Orderly shutdown: let note text save its last edits, persist pending window geometry,
+/// stop background threads, exit.
 pub fn exit(app: &AppHandle) {
-    if let Some(state) = app.try_state::<AppState>() {
-        state.positions.flush(app);
-        state.positions.stop();
-        state.scheduler.stop();
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::Emitter;
+    static EXITING: AtomicBool = AtomicBool::new(false);
+    if EXITING.swap(true, Ordering::SeqCst) {
+        return;
     }
-    log::info!("exiting");
-    log::logger().flush();
-    app.exit(0);
+    let _ = app.emit(events::FLUSH_NOTES_EVENT, ());
+    // Off the main thread, so the windows can still reach their save commands meanwhile.
+    windows::defer(app, |app| {
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        if let Some(state) = app.try_state::<AppState>() {
+            state.positions.flush(app);
+            state.positions.stop();
+            state.scheduler.stop();
+        }
+        log::info!("exiting");
+        log::logger().flush();
+        app.exit(0);
+    });
 }
 
 /// Second launch (single instance): act on the forwarded flags. A plain launch brings Slate

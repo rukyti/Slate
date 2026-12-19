@@ -1,19 +1,10 @@
-//! Window management. All windows are created from Rust and load the same frontend bundle;
-//! the label selects the app (`widget`, `master`, `quickadd`).
-//!
-//! * widget: undecorated, transparent, with a taskbar button; placed at its saved position
-//!   or the top-right of the primary monitor's work area. It takes focus only when the user
-//!   asked for it (tray, switching back from the dashboard, a shortcut), never at autostart.
-//!   Hiding destroys it (releases the WebView); showing recreates it.
-//! * master: created on demand (80% of the work area the first time), destroyed on close
-//!   (closing it leaves widget + tray).
-//! * quickadd: small always-on-top focused input, centred on the monitor under the cursor,
-//!   destroyed after save/cancel/blur.
-//! * note-<id>: one undecorated window per open sticky note (see `notes`).
+//! Window creation and management. Every window loads the same bundle; the label picks the
+//! app (`widget`, `master`, `quickadd`, `note-<id>`).
 pub mod notes;
 pub mod position;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use slate_core::models::Settings;
 use tauri::{
@@ -48,6 +39,8 @@ pub const QUICKADD_MAX_HEIGHT: f64 = 720.0;
 /// does not count as "blur".
 static QUICKADD_HAD_FOCUS: AtomicBool = AtomicBool::new(false);
 
+static WIDGET_CREATE: Mutex<()> = Mutex::new(());
+
 fn tauri_err(e: tauri::Error) -> slate_core::ErrorPayload {
     log::warn!("window operation failed: {e}");
     payload("window", format!("Window operation failed: {e}"))
@@ -70,6 +63,8 @@ pub fn widget_visible(app: &AppHandle) -> bool {
 
 /// Create the widget if it does not exist. `focus` brings a new widget to the front.
 pub fn ensure_widget(app: &AppHandle, focus: bool) -> CmdResult<WebviewWindow> {
+    // One creator at a time, so two callers can't both build it.
+    let _creating = lock(&WIDGET_CREATE);
     if let Some(w) = app.get_webview_window(WIDGET) {
         return Ok(w);
     }
@@ -282,7 +277,7 @@ pub fn open_master(app: &AppHandle, view: Option<&str>) -> CmdResult<()> {
     };
     let mut b = WebviewWindowBuilder::new(app, MASTER, WebviewUrl::App(url.into()))
         .title("Slate")
-        // The Retro dashboard draws its own title bar (drag region + min/max/close keys).
+        // The dashboard draws its own title bar (drag region + min/max/close keys).
         .decorations(false)
         .min_inner_size(MASTER_MIN.0, MASTER_MIN.1)
         .inner_size(MASTER_MIN.0, MASTER_MIN.1)
@@ -430,19 +425,21 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         (MASTER, WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) => {
             state.positions.schedule(MASTER)
         }
-        // A minimised dashboard stays on the taskbar like any other window (clicking an active
-        // window's taskbar button minimises it, so destroying it here made it vanish).
+        // A minimised dashboard stays on the taskbar like any other window.
         (MASTER, WindowEvent::Resized(_)) if !window.is_minimized().unwrap_or(false) => {
             state.positions.schedule(MASTER);
         }
         (MASTER, WindowEvent::CloseRequested { .. }) => {
             state.positions.flush_one(app, MASTER);
-            // "Close button: Quit" setting. Switching to the sticky view destroys the window
-            // directly and never reaches this branch.
-            if state.settings().general.close_action == slate_core::models::CloseAction::Quit {
-                log::info!("dashboard closed with close_action=quit: exiting");
-                defer(app, crate::exit);
-            }
+            // "Close button: Quit" setting, checked off the main thread (the store may be busy).
+            // Switching to the sticky view destroys the window directly and never gets here.
+            defer(app, |app| {
+                let action = app.state::<AppState>().settings().general.close_action;
+                if action == slate_core::models::CloseAction::Quit {
+                    log::info!("dashboard closed with close_action=quit: exiting");
+                    crate::exit(app);
+                }
+            });
         }
         (MASTER, WindowEvent::Destroyed) => {
             log::info!("master window closed");

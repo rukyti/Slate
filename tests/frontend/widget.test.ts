@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within, cleanup } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import type { makeApiMock } from "./widgetFixtures";
-import { settingsFixture, widgetView } from "./widgetFixtures";
+import { noteFixture, settingsFixture, widgetView } from "./widgetFixtures";
 import { ApiError } from "../../src/services/api";
 import { settings } from "../../src/stores/settings.svelte";
 import { toast } from "../../src/components/toasts.svelte";
@@ -13,6 +13,8 @@ vi.mock("../../src/services/api", async (orig) => {
   const actual = await orig<typeof import("../../src/services/api")>();
   const { makeApiMock } = await import("./widgetFixtures");
   m.ref = makeApiMock();
+  const { noteFixture } = await import("./widgetFixtures");
+  Object.assign(m.ref.api, { saveNoteContent: vi.fn(async (id: number, html: string) => noteFixture({ id, contentHtml: html })) });
   return { ...actual, api: m.ref.api, onChange: m.ref.onChange };
 });
 
@@ -26,6 +28,8 @@ async function setup(mutate?: (s: ReturnType<typeof settingsFixture>) => void) {
   await screen.findByText("Water the plants");
   return { user, ...r };
 }
+
+const saveNoteContent = () => (m.ref.api as unknown as { saveNoteContent: ReturnType<typeof vi.fn> }).saveNoteContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -98,6 +102,18 @@ describe("WidgetApp", () => {
     await screen.findByText("Completed");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(m.ref.api.uncompleteOccurrence).toHaveBeenCalledWith(1);
+  });
+
+  it("ignores a second click while the first toggle is still running", async () => {
+    const { user } = await setup();
+    let finish!: () => void;
+    m.ref.api.completeOccurrence.mockImplementationOnce(() => new Promise((r) => { finish = () => r(undefined as never); }));
+    const check = within(screen.getByRole("checkbox", { name: "Water the plants" })).getByTestId("row-check");
+    await user.click(check);
+    await user.click(check);
+    expect(m.ref.api.completeOccurrence).toHaveBeenCalledTimes(1);
+    expect(m.ref.api.uncompleteOccurrence).not.toHaveBeenCalled();
+    finish();
   });
 
   it("marks completed rows with the completed class", async () => {
@@ -271,7 +287,42 @@ describe("WidgetApp", () => {
     text.innerHTML = "<div>Pack bag and charger</div>";
     text.dispatchEvent(new Event("input", { bubbles: true }));
     text.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-    await waitFor(() => expect(m.ref.api.saveWidgetNote).toHaveBeenCalledWith("<div>Pack bag and charger</div>"));
+    await waitFor(() => expect(saveNoteContent()).toHaveBeenCalledWith(40, "<div>Pack bag and charger</div>"));
+    expect(m.ref.api.saveWidgetNote).not.toHaveBeenCalled();
+  });
+
+  it("a switch to another note drops pending edits instead of saving them there", async () => {
+    m.ref.api.getWidgetNote.mockResolvedValueOnce(noteFixture({ id: 40, contentHtml: "<div>Pack bag</div>" }));
+    const before = m.ref.changeHandlers.length;
+    await setup();
+    const text = screen.getByRole("textbox", { name: "Sticky note text" });
+    await waitFor(() => expect(text.innerHTML).toBe("<div>Pack bag</div>"));
+    text.innerHTML = "<div>Pack bag and charger</div>";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    m.ref.api.getWidgetNote.mockResolvedValueOnce(noteFixture({ id: 41, contentHtml: "<div>Other</div>" }));
+    for (const h of m.ref.changeHandlers.slice(before)) h({ revision: 2, scopes: ["notes"] });
+    await waitFor(() => expect(text.innerHTML).toBe("<div>Other</div>"));
+    await new Promise((r) => setTimeout(r, 600));
+    expect(saveNoteContent()).not.toHaveBeenCalled();
+  });
+
+  it("only the newest note reload is shown", async () => {
+    m.ref.api.getWidgetNote.mockResolvedValueOnce(noteFixture({ id: 40, contentHtml: "<div>v1</div>" }));
+    const before = m.ref.changeHandlers.length;
+    await setup();
+    const text = screen.getByRole("textbox", { name: "Sticky note text" });
+    await waitFor(() => expect(text.innerHTML).toBe("<div>v1</div>"));
+    let slow: (n: ReturnType<typeof noteFixture>) => void = () => {};
+    m.ref.api.getWidgetNote
+      .mockImplementationOnce(() => new Promise((r) => (slow = r)))
+      .mockResolvedValueOnce(noteFixture({ id: 40, contentHtml: "<div>v3</div>", updatedAt: "2026-12-12T10:02:00Z" }));
+    const handlers = m.ref.changeHandlers.slice(before);
+    for (const h of handlers) h({ revision: 2, scopes: ["notes"] });
+    for (const h of handlers) h({ revision: 3, scopes: ["notes"] });
+    await waitFor(() => expect(text.innerHTML).toBe("<div>v3</div>"));
+    slow(noteFixture({ id: 40, contentHtml: "<div>v2</div>", updatedAt: "2026-12-12T10:01:00Z" }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(text.innerHTML).toBe("<div>v3</div>");
   });
 
   it("an untouched sticky creates no note", async () => {

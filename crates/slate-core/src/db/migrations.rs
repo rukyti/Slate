@@ -44,9 +44,14 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "note_tasks",
         sql: include_str!("../../migrations/0006_note_tasks.sql"),
     },
+    Migration {
+        version: 7,
+        name: "occ_resolved_index",
+        sql: include_str!("../../migrations/0007_occ_resolved_index.sql"),
+    },
 ];
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 6;
+pub const CURRENT_SCHEMA_VERSION: i64 = 7;
 
 pub(crate) fn run(conn: &mut Connection, now: DateTime<Utc>) -> CoreResult<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_utc TEXT NOT NULL);")?;

@@ -12,6 +12,26 @@ All notable changes to Slate are documented here. The format follows
   of its own.
 - Notes and the sticky behave like ordinary windows in Desktop layer placement, so Alt+Tab
   and clicking away work as expected (Windows).
+- A note no longer closes when its last edit couldn't be saved, and quitting waits for
+  open notes to save.
+- A note can't be open in two places at once, and a slow reload no longer brings back
+  older text.
+- Changing a setting in one window no longer undoes a change made in another.
+- The sticky can be minimised from its taskbar button again, and notes shown over the
+  desktop drop back once you open the dashboard (Windows).
+- Un-completing or un-skipping a past task keeps it pending until the end of the day
+  instead of marking it missed.
+- Changing the due time of a delayed task keeps the delay.
+- Import rejects schedules that don't fit their section.
+- Settings that can't be read are kept aside instead of being lost.
+- An overdue reminder fires again after a task is delayed and becomes overdue again.
+- The Overview follows the day change when left open overnight.
+- Import errors no longer write task text to the log.
+
+### Changed
+
+- The sticky's task list loads faster on large histories (new database index).
+- Docs trimmed and the unused pixel-texture setting removed.
 
 ## [0.1.3] - 2026-12-16
 

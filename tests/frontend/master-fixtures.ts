@@ -10,7 +10,7 @@ export function day(date: string, o: Partial<DayStat> = {}): DayStat {
 
 export const settingsFixture = (): Settings => ({
   general: { launchOnStartup: false, startWithWidgetVisible: true, weekStart: 0, dailyResetTime: "04:00", timeFormat: "h24", dateFormat: "ymd", trayClick: "dashboard", closeAction: "hide_to_tray" },
-  appearance: { theme: "light", noteColor: "yellow", noteStyle: "dark", highContrast: "system", fontSize: "medium", widgetOpacity: 1, compact: false, showCompleted: true, showProgress: true, animations: true, lcdTint: "sage", pixelTexture: "subtle" },
+  appearance: { theme: "light", noteColor: "yellow", noteStyle: "dark", highContrast: "system", fontSize: "medium", widgetOpacity: 1, compact: false, showCompleted: true, showProgress: true, animations: true, lcdTint: "sage" },
   widget: { visible: true, locked: false, rememberDimensions: true, showSectionHeadings: true, collapseEmptySections: false, desktopMode: "desktop", collapsedSections: [], opensOn: "daily", size: "medium", tasksOpen: true, noteId: null },
   tasks: { defaultSection: "daily", defaultPriority: "normal", defaultRecurring: true, missedBehavior: "mark_missed", completedOrdering: "in_place" },
   notifications: { enabled: false, taskReminders: true, deadlineReminders: false, deadlineLeadMinutes: 30, overdueReminders: false, dailySummary: false, dailySummaryTime: "08:00", quietHours: false, quietStart: "22:00", quietEnd: "07:00" },
@@ -38,7 +38,7 @@ export const statsFixture = (o: Partial<OverviewStats> = {}): OverviewStats => (
 
 export const appInfoFixture = (o: Partial<AppInfo> = {}): AppInfo => ({
   version: "0.1.0", buildProfile: "release", target: "x86_64-unknown-linux-gnu", dataDir: "/home/u/.local/share/slate",
-  backupDir: "/home/u/.local/share/slate/backups", dbPath: "/home/u/.local/share/slate/slate.db", schemaVersion: 1, dbError: null, ...o,
+  backupDir: "/home/u/.local/share/slate/backups", dbPath: "/home/u/.local/share/slate/slate.sqlite3", schemaVersion: 1, dbError: null, ...o,
 });
 
 export function occ(id: number, o: Partial<Occurrence> = {}): Occurrence {
@@ -129,7 +129,6 @@ export function makeApiMock() {
     saveTemplate: vi.fn(async (id: number | null, name: string, blocks: BlockInput[], isDefault: boolean): Promise<ScheduleTemplate> =>
       ({ id: id ?? 9, name, isDefault, blocks: blocks.map((b, i) => ({ id: 100 + i, ...b })) })),
     deleteTemplate: vi.fn(async (_id: number) => {}),
-    weekSchedule: vi.fn(async (_w: string) => weekFixture()),
     setWeekBlocks: vi.fn(async (_w: string, _b: BlockInput[]) => weekFixture({ source: "custom", templateId: null, templateName: null })),
     applyTemplateToWeeks: vi.fn(async (_w: string, _n: number, _t: number) => [weekFixture({ source: "template" })]),
     resetWeek: vi.fn(async (_w: string) => weekFixture()),
@@ -150,7 +149,6 @@ export function makeApiMock() {
     correctOccurrence: vi.fn(async () => occ(1)),
     openDataDir: vi.fn(async () => {}),
     exitApp: vi.fn(async () => {}),
-    todayProgress: vi.fn(async () => ({ productivityDate: "2026-12-12", completed: 3, total: 5 })),
     switchToSticky: vi.fn(async () => {}),
     resetWidgetPosition: vi.fn(async () => {}),
     taskDetail: vi.fn(),
@@ -159,7 +157,6 @@ export function makeApiMock() {
     createNote: vi.fn(async (color: NoteColor | null, open: boolean, _near: number | null = null) => note(9, { color: color ?? "yellow", open, title: "", contentText: "" })),
     openNote: vi.fn(async (_id: number) => {}),
     closeNote: vi.fn(async (_id: number) => {}),
-    showAllNotes: vi.fn(async () => {}),
     archiveNote: vi.fn(async (id: number) => note(id, { archived: true, open: false, archivedAt: "2026-12-12T10:00:00Z" })),
     restoreNote: vi.fn(async (id: number) => note(id)),
     deleteNote: vi.fn(async (_id: number) => {}),

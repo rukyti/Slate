@@ -1,14 +1,11 @@
 <!--
-  The free-text part of every sticky (note windows and the main sticky): a contenteditable editor
-  holding the sanitised HTML subset (sanitize.ts), format keys while it is focused, and autosave
-  500 ms after typing stops and again on blur, hide and unload.
-  `html` is the stored content (null until loaded). A new value is rendered only while the text
-  is not being edited, so a change made elsewhere never overwrites typing.
-  Styles live in styles/notes.css.
+  Contenteditable note text. Autosaves 500 ms after typing stops, and on blur/hide/unload.
+  New `html` is only applied while not editing, so remote changes never clobber typing.
 -->
 <script lang="ts">
   import "../../styles/notes.css";
   import { onMount, untrack } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import { toast } from "../../components/toasts.svelte";
   import { sanitizeNoteHtml } from "./sanitize";
   import {
@@ -16,18 +13,23 @@
     selectedTextIn, toggleBullets, toggleChecked, toggleChecklist, type InlineFormat,
   } from "./editor";
 
-  let { html, save, label = "Note text", placeholder = "Take a note…" }: {
+  let { html, noteId = null, save, label = "Note text", placeholder = "Take a note…" }: {
     html: string | null;
-    /** Stores sanitised html ("" for an empty note); rejects when the save failed. */
-    save: (html: string) => Promise<void>;
+    /** The note being edited; when it changes, pending edits are dropped and `html` is shown. */
+    noteId?: number | null;
+    /** Stores sanitised html ("" for an empty note) in note `id`; rejects when the save failed. */
+    save: (html: string, id: number | null) => Promise<void>;
     label?: string;
     placeholder?: string;
   } = $props();
 
   const SAVE_DEBOUNCE_MS = 500;
+  /** Sent by the shell before Slate quits. */
+  const FLUSH_EVENT = "slate://flush-notes";
   /** Width of the checkbox area at the start of a checklist item (matches notes.css). */
   const CHECK_HIT_PX = 20;
 
+  let root: HTMLDivElement | undefined = $state();
   let editor: HTMLDivElement | undefined = $state();
   let focused = $state(false);
   let empty = $state(true);
@@ -38,18 +40,33 @@
   let rendered = false;
   let dirty = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  let saving: Promise<void> = Promise.resolve();
+  let saving: Promise<boolean> = Promise.resolve(true);
+  /** Note the editor content belongs to. */
+  let boundId: number | null = null;
   let inFlight = 0;
   /** Text selected in the editor (kept while focus moves to a menu). */
   let lastSelection = "";
 
   $effect(() => {
     const incoming = html;
-    untrack(() => sync(incoming));
+    const id = noteId;
+    untrack(() => sync(incoming, id));
   });
 
-  function sync(raw: string | null) {
+  function sync(raw: string | null, id = noteId) {
     if (raw == null || !editor) return;
+    if (id !== boundId) {
+      // A note created by our own save keeps its text; a switch to another note starts fresh.
+      const switched = boundId != null;
+      boundId = id;
+      if (switched) {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        dirty = false;
+        rendered = true;
+        render(raw);
+        return;
+      }
+    }
     if (!rendered) { rendered = true; render(raw); return; }
     if (focused || dirty || saveTimer || inFlight) return;
     const clean = sanitizeNoteHtml(raw);
@@ -81,23 +98,28 @@
     saveTimer = setTimeout(() => { saveTimer = null; void flush(); }, SAVE_DEBOUNCE_MS);
   }
 
-  /** Saves now if there are unsaved edits. Resolves once every pending save has finished. */
-  export function flush(): Promise<void> {
+  /** Saves now if there are unsaved edits. Resolves once every pending save has finished: false when the last one failed. */
+  export function flush(): Promise<boolean> {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (!dirty || !editor || !rendered) return saving;
     dirty = false;
     const next = currentHtml();
     if (next === lastSaved) return saving;
     const before = lastSaved;
+    const id = boundId;
     lastSaved = next;
     inFlight++;
     saving = saving.then(async () => {
       try {
-        await save(next);
+        await save(next, id);
+        return true;
       } catch (e) {
-        if (lastSaved === next) lastSaved = before;
-        dirty = true;
+        if (boundId === id) {
+          if (lastSaved === next) lastSaved = before;
+          dirty = true;
+        }
         toast.error(`Couldn't save the note: ${message(e)}`);
+        return false;
       } finally {
         inFlight--;
       }
@@ -122,7 +144,14 @@
     window.addEventListener("beforeunload", onUnload);
     document.addEventListener("visibilitychange", onHide);
     document.addEventListener("selectionchange", onSelection);
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+    try {
+      listen(FLUSH_EVENT, () => { void flush(); }).then((un) => (disposed ? un() : (unlisten = un)), () => {});
+    } catch { /* not inside Tauri */ }
     return () => {
+      disposed = true;
+      unlisten?.();
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onHide);
       document.removeEventListener("selectionchange", onSelection);
@@ -212,7 +241,9 @@
   }
 
   function onFocusIn() { focused = true; updateActive(); }
-  function onFocusOut() {
+  function onFocusOut(e: FocusEvent) {
+    // Moving between the text and its format keys keeps the keys up.
+    if (e.relatedTarget instanceof Node && root?.contains(e.relatedTarget)) return;
     focused = false;
     if (dirty || saveTimer || inFlight) void flush();
     // Nothing of ours pending: show what arrived from elsewhere while the text had focus.
@@ -229,7 +260,7 @@
   ];
 </script>
 
-<div class="sn-text">
+<div class="sn-text" bind:this={root} onfocusin={onFocusIn} onfocusout={onFocusOut}>
   <div class="sn-scroll">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -244,8 +275,6 @@
       onpaste={onPaste}
       ondrop={onDrop}
       onmousedown={onMousedown}
-      onfocusin={onFocusIn}
-      onfocusout={onFocusOut}
       onkeyup={updateActive}
       onmouseup={updateActive}
     ></div>

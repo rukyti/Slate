@@ -1,9 +1,5 @@
-/* Slate Retro design tokens, shared by the widget and the dashboard ("Simpler pass").
-   One light sage surface, no textures, hairline dividers, a single dark accent for what is
-   selected. DotGothic16 (--lcd-dot) is for numbers, times and dates only.
-   Status tones: ink = completed, mid tone = missed, light tone = skipped, dashed = open.
-   The older variable names (--case*, --scr*, --pat-*, --pixel-texture) are kept so every
-   stylesheet keeps working; the pattern variables are now flat tones and the texture is off. */
+/* Design tokens shared by the widget and the dashboard. DotGothic16 (--lcd-dot) is for
+   numbers, times and dates only. */
 @font-face {
   font-family: "DotGothic16";
   src: url("../assets/fonts/dotgothic16-latin-400-normal.woff2") format("woff2");
@@ -38,7 +34,7 @@
   --rule-soft: color-mix(in srgb, var(--ink) 11%, transparent); /* row dividers */
   --shadow: 4px 4px 0 rgba(0, 0, 0, .25);
 
-  /* legacy casing names: the casing is now the same flat chrome */
+  /* casing aliases */
   --case: var(--scr-2);
   --case-hi: var(--field);
   --case-lo: var(--scr-mid);
@@ -50,8 +46,6 @@
   --pat-checker-fine: linear-gradient(var(--tone-missed), var(--tone-missed));
   --pat-dots: linear-gradient(var(--tone-skipped), var(--tone-skipped));
   --pat-grill: linear-gradient(var(--scr-3), var(--scr-3));
-  /* textures are gone; kept as a no-op layer for older rules */
-  --pixel-texture: none;
 }
 
 /* Screen tints */
@@ -78,8 +72,6 @@
   --scr: #231C10; --scr-2: #2C2315; --scr-3: #3F321D; --scr-mid: #65522F; --field: #31281A; --field-line: #87734C;
   --ink: #EBC27A; --ink-2: #B8975E; --ink-inv: #231C10; --tone-missed: #92774A; --tone-skipped: #5A4932;
 }
-
-/* data-texture (off / subtle / full) no longer changes anything. */
 
 /* Reusable primitives */
 .lcd-dot { font-family: var(--lcd-dot); font-weight: 400; letter-spacing: .02em; font-variant-numeric: tabular-nums; }

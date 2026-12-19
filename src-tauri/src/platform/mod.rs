@@ -1,10 +1,5 @@
-//! Platform integration behind one small interface.
-//!
-//! * `apply_widget_layer` puts the widget in the requested desktop mode and reports what
-//!   was actually achieved (see docs/PLATFORM.md for the per-platform matrix).
-//! * `SessionInfo` describes the windowing session (Windows / X11 / Wayland).
-//!
-//! All OS-specific code lives in `platform::windows` and `platform::linux`.
+//! Platform integration (desktop layering, session info). OS code lives in `windows` and
+//! `linux`; see docs/PLATFORM.md.
 use slate_core::models::DesktopMode;
 use tauri::{AppHandle, WebviewWindow};
 
@@ -16,8 +11,8 @@ pub mod windows;
 /// What the widget layering actually achieved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayerOutcome {
-    /// Windows "desktop" mode: kept at the bottom of the z-order and re-surfaced when the
-    /// desktop is shown (Win+D / Show desktop). Not embedded in Explorer's desktop window.
+    /// Windows "desktop" mode: an ordinary window re-surfaced when the desktop is shown
+    /// (Win+D / Show desktop). Not embedded in Explorer's desktop window.
     #[cfg_attr(not(windows), allow(dead_code))]
     KeepBelowDesktopAware,
     /// The window manager was asked to keep the widget below other windows.
@@ -173,8 +168,8 @@ pub fn apply_note_layer(app: &AppHandle, window: &WebviewWindow, mode: DesktopMo
     }
 }
 
-/// Whether `mode` pins a window below others from the moment it is created. Windows keeps
-/// Desktop mode an ordinary window (pinning it hid notes as soon as another app was used).
+/// Whether `mode` pins a window below others from the moment it is created. On Windows,
+/// Desktop mode is an ordinary window so notes stay visible while other apps are used.
 pub fn starts_below(mode: DesktopMode) -> bool {
     match mode {
         DesktopMode::Normal => false,
@@ -224,17 +219,16 @@ pub fn allow_user_minimize(window: &WebviewWindow) {
 /// Called when the widget window is destroyed.
 pub fn widget_destroyed() {
     #[cfg(windows)]
-    windows::widget_destroyed();
+    windows::window_destroyed(crate::windows::WIDGET);
 }
 
-/// Honest notes for platform_info.
+/// Notes shown in platform_info.
 pub fn notes(session: &SessionInfo, layer: LayerOutcome, tray_available: bool) -> Vec<String> {
     let mut n = Vec::new();
     match layer {
         LayerOutcome::KeepBelowDesktopAware => n.push(
-            "Desktop mode on Windows keeps the widget and notes at the bottom of the window stack until you switch to them (click, \
-             Alt+Tab or the taskbar), and brings them back above the desktop when you use Show desktop (Win+D). They are not embedded \
-             inside Explorer's desktop window."
+            "Desktop mode on Windows keeps the widget and notes as ordinary windows that other apps can cover, and brings them back \
+             above the desktop when you use Show desktop (Win+D). They are not embedded inside Explorer's desktop window."
                 .into(),
         ),
         LayerOutcome::KeepBelow => n.push(

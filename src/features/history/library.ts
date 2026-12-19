@@ -74,7 +74,7 @@ export function activeFilterCount(f: LibraryFilters): number {
   return [f.categoryId != null, f.frequency, f.priority, f.scheduledFrom, f.scheduledTo, f.completedFrom, f.completedTo].filter(Boolean).length;
 }
 
-// ---- History view (Slate Retro)
+// ---- History view
 
 /** History range keys: 7 days, 30 days or everything. */
 export type HistoryRange = "7d" | "30d" | "all";

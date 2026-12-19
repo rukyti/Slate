@@ -9,6 +9,8 @@ use crate::state::AppState;
 pub const CHANGE_EVENT: &str = "slate://changed";
 pub const NAVIGATE_EVENT: &str = "slate://navigate";
 pub const FOCUS_ADD_EVENT: &str = "slate://focus-add";
+/// Asks note text (note windows and the sticky) to save now; sent before Slate quits.
+pub const FLUSH_NOTES_EVENT: &str = "slate://flush-notes";
 
 pub const SCOPE_TASKS: &str = "tasks";
 pub const SCOPE_OCCURRENCES: &str = "occurrences";

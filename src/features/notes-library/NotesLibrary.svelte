@@ -1,8 +1,6 @@
 <!--
-  Notes library (simpler pass): title, count caption, "New note", a search field and the
-  Active / Archive tab. Each row: colour chip, title, a two-line plain-text preview, "On
-  desktop" when its window is open and the updated time in pixel type, plus row actions.
-  Clicking a row opens the note on the desktop. Refreshes on `slate://changed` "notes".
+  Notes library: search, Active / Archive tabs, one row per note with a preview.
+  Clicking a row opens the note on the desktop.
 -->
 <script lang="ts">
   import { onMount } from "svelte";

@@ -3,22 +3,9 @@
   Idle CPU / memory / cold-start measurement for Slate on Windows.
 
 .DESCRIPTION
-  Launches Slate (or attaches to a running instance) and samples the WHOLE process tree:
-  slate.exe plus its msedgewebview2.exe children (browser, renderer, GPU, utility processes),
-  discovered through Win32_Process.ParentProcessId (CIM), with creation-time checks against
-  PID reuse.
-
-  Per sample:
-    * CPU      : UserModeTime + KernelModeTime deltas (Win32_Process), averaged over the window
-    * Memory   : Working set (WorkingSetSize), private working set
-                 (Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate), shared working set
-                 (= working set - private working set), private bytes / commit (PrivatePageCount)
-  Cold start   : time from Start-Process to the first visible top-level window owned by
-                 slate.exe (EnumWindows + IsWindowVisible, 20 ms polling). This is window
-                 creation, not first paint of the WebView content.
-
-  Writes a markdown table to stdout and <OutDir>\perf-<timestamp>.md / .json.
-  Never fabricate numbers: paste the generated markdown into docs/PERFORMANCE.md as is.
+  Samples the whole process tree (slate.exe plus its WebView2 children): CPU time, working
+  set, private working set and private bytes. Cold start is Start-Process to the first visible
+  window (window creation, not first paint). Writes a markdown table plus .md/.json in OutDir.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\measure-perf.ps1

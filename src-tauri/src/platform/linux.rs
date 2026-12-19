@@ -1,15 +1,5 @@
-//! Linux (X11 / Wayland) integration.
-//!
-//! X11: `_NET_WM_STATE_BELOW` (GTK keep-below) + skip taskbar/pager + sticky (all
-//! workspaces). This is "keep below", not a desktop layer: KWin/Mutter "Show desktop" may
-//! still hide the widget.
-//!
-//! Wayland: xdg-shell has no keep-below or global positioning, so a native Wayland widget
-//! is an ordinary window. On KDE Plasma, in Desktop mode, Slate sets GDK_BACKEND=x11 at
-//! process start (before GTK is initialised by tao's event loop) so the widget runs through
-//! XWayland, where KWin honours keep-below. See `maybe_force_x11`.
-//!
-//! Sticky notes use the same hints (`apply_note_layer`), or keep-above when "always on top".
+//! Linux integration. X11 gets keep-below + skip taskbar + sticky. Wayland has no keep-below,
+//! so on KDE in Desktop mode we force GDK_BACKEND=x11 (see `maybe_force_x11`).
 use std::path::Path;
 
 use slate_core::models::{DesktopMode, Settings};
@@ -148,11 +138,8 @@ fn read_desktop_mode(data_dir: &Path) -> DesktopMode {
     read().unwrap_or(DesktopMode::Desktop)
 }
 
-/// WebKitGTK's DMA-BUF renderer (accelerated compositing) costs ~85 MB of extra private
-/// memory in the web process for Slate's small, mostly static pages (measured: whole-tree
-/// USS 251 MB -> 126 MB under Xvfb). The widget gains nothing visible from it, so Slate
-/// disables it by default. Users can opt back in with `SLATE_WEBKIT_GPU=1`; an explicit
-/// `WEBKIT_DISABLE_DMABUF_RENDERER` in the environment is always respected.
+/// Disable WebKitGTK's DMA-BUF renderer: it costs ~85 MB per web process for no visible gain
+/// here. `SLATE_WEBKIT_GPU=1` opts back in; an explicit `WEBKIT_DISABLE_DMABUF_RENDERER` wins.
 /// Must run before any other thread starts (env mutation).
 pub fn prefer_low_memory_webkit() {
     if std::env::var_os("SLATE_WEBKIT_GPU").is_some()

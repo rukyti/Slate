@@ -1,9 +1,5 @@
-//! Shared data contract between Rust and TypeScript.
-//!
-//! Every type here derives `ts_rs::TS`; `cargo test -p slate-core export_bindings`
-//! regenerates `src/types/bindings/*.ts` (see `scripts/gen-bindings.sh`).
-//! Field names are camelCase on the wire; enum values are snake_case strings.
-//! Dates (`NaiveDate`) are productivity dates "YYYY-MM-DD"; instants are UTC RFC 3339.
+//! Types shared with the frontend. `scripts/gen-bindings.sh` regenerates the TS bindings.
+//! camelCase fields, snake_case enum values, dates "YYYY-MM-DD", instants UTC RFC 3339.
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -74,7 +70,6 @@ str_enum!(
     /// LCD screen tint of the Retro design.
     LcdTint { Sage = "sage", Grey = "grey", Amber = "amber" }
 );
-str_enum!(PixelTexture { Off = "off", Subtle = "subtle", Full = "full" });
 str_enum!(WidgetSize { Small = "small", Medium = "medium", Large = "large" });
 str_enum!(
     /// What a left click on the tray icon opens.
@@ -581,7 +576,6 @@ pub struct AppearanceSettings {
     pub show_progress: bool,
     pub animations: bool,
     pub lcd_tint: LcdTint,
-    pub pixel_texture: PixelTexture,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -691,7 +685,6 @@ impl Default for AppearanceSettings {
             show_progress: true,
             animations: true,
             lcd_tint: LcdTint::Sage,
-            pixel_texture: PixelTexture::Subtle,
         }
     }
 }
@@ -1002,7 +995,7 @@ pub struct Note {
     pub id: Id,
     /// First non-empty line of `content_text` (max 80 chars), "" for an empty note.
     pub title: String,
-    /// Sanitised HTML subset (see docs/NOTES.md). Never contains scripts, styles, links or images.
+    /// Sanitised HTML subset (see ARCHITECTURE.md). Never contains scripts, styles, links or images.
     pub content_html: String,
     /// Plain text used for search and previews.
     pub content_text: String,
@@ -1026,4 +1019,16 @@ pub struct NoteQuery {
     pub search: Option<String>,
     /// false = active notes, true = archive.
     pub archived: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_appearance_with_pixel_texture_still_loads() {
+        let a: AppearanceSettings =
+            serde_json::from_str(r#"{"lcdTint":"amber","pixelTexture":"full"}"#).unwrap();
+        assert_eq!(a.lcd_tint, LcdTint::Amber);
+    }
 }

@@ -321,6 +321,39 @@ describe("NoteApp", () => {
     expect(api().saveNoteContent).toHaveBeenLastCalledWith(7, "<div>v1</div>");
   });
 
+  it("close and archive keep the window open when the last edits could not be saved", async () => {
+    const { user, editor } = await setup();
+    api().saveNoteContent.mockRejectedValue(new Error("disk full"));
+    typeInto(editor, "<div>unsaved</div>");
+    await user.click(screen.getByRole("button", { name: "Close note" }));
+    await waitFor(() => expect(toast.current?.kind).toBe("error"));
+    expect(api().closeNote).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Note menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Archive/ }));
+    await waitFor(() => expect(api().saveNoteContent).toHaveBeenCalledTimes(2));
+    expect(api().archiveNote).not.toHaveBeenCalled();
+    expect(editor.innerHTML).toBe("<div>unsaved</div>");
+  });
+
+  it("ignores a reload that is older than the text it already has", async () => {
+    const { editor } = await setup({ updatedAt: "2026-12-12T10:05:00Z" });
+    api().getNote.mockResolvedValue(noteFixture({ contentHtml: "<div>old</div>", updatedAt: "2026-12-12T10:00:00Z" }));
+    m.ref.handlers.forEach((h) => h({ revision: 2, scopes: ["notes"] }));
+    await waitFor(() => expect(api().getNote).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(editor.textContent).toContain("Buy milk today");
+  });
+
+  it("keeps the format keys while focus moves from the text to them", async () => {
+    const { editor } = await setup();
+    await fireEvent.focusIn(editor);
+    const bold = screen.getByRole("button", { name: "Bold (Ctrl+B)" });
+    await fireEvent.focusOut(editor, { relatedTarget: bold });
+    expect(screen.getByRole("toolbar", { name: "Formatting" })).toBeTruthy();
+    await fireEvent.focusOut(bold, { relatedTarget: document.body });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
   it("shows today's tasks above the text, in a section that can be collapsed and remembers it", async () => {
     const { user } = await setup();
     expect(await screen.findByText("Water the plants")).toBeTruthy();

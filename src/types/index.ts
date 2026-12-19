@@ -71,7 +71,6 @@ export type * from "./bindings/ConflictKind";
 export type * from "./bindings/Conflict";
 export type * from "./bindings/WeekAgenda";
 export type * from "./bindings/LcdTint";
-export type * from "./bindings/PixelTexture";
 export type * from "./bindings/WidgetSize";
 export type * from "./bindings/TrayClick";
 export type * from "./bindings/CloseAction";

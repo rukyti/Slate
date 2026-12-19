@@ -4,7 +4,6 @@ import type { FontSize } from "./FontSize";
 import type { LcdTint } from "./LcdTint";
 import type { NoteColor } from "./NoteColor";
 import type { NoteStyle } from "./NoteStyle";
-import type { PixelTexture } from "./PixelTexture";
 import type { ThemeMode } from "./ThemeMode";
 
 export type AppearanceSettings = { theme: ThemeMode, 
@@ -16,4 +15,4 @@ noteColor: NoteColor, noteStyle: NoteStyle, highContrast: ContrastMode, fontSize
 /**
  * 0.35..=1.0 background opacity.
  */
-widgetOpacity: number, compact: boolean, showCompleted: boolean, showProgress: boolean, animations: boolean, lcdTint: LcdTint, pixelTexture: PixelTexture, };
+widgetOpacity: number, compact: boolean, showCompleted: boolean, showProgress: boolean, animations: boolean, lcdTint: LcdTint, };

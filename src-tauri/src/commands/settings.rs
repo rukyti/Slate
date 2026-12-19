@@ -16,12 +16,14 @@ pub fn get_settings(state: State<'_, AppState>) -> CmdResult<Settings> {
 pub fn update_settings(app: AppHandle, mut settings: Settings) -> CmdResult<Settings> {
     let state = app.state::<AppState>();
     let old = state.settings();
-    // Owned by the store (save_widget_note); a window's older copy must not clear it.
-    settings.widget.note_id = old.widget.note_id;
     if old.widget.visible && !settings.widget.visible {
         win::hide_guard(&app)?;
     }
-    let saved = state.write(|s| s.save_settings(settings))?;
+    let saved = state.write(|s| {
+        // Owned by the store (save_widget_note); a window's older copy must not clear it.
+        settings.widget.note_id = s.settings().widget.note_id;
+        s.save_settings(settings)
+    })?;
     let autostart_error = apply(&app, Some(&old), &saved);
     events::changed(&app, &[SCOPE_SETTINGS]);
     if let Some(msg) = autostart_error {

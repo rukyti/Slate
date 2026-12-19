@@ -1,9 +1,6 @@
 <!--
-  History (and global search results), simpler pass: a text filter and status chips with
-  counts, then records grouped by day under a bold heading with a hairline ("3 of 7 done").
-  Each row: status icon + label, task, a muted note and the time in pixel type, plus a
-  per-row correction menu. Range, period, category, priority, dates and sort live behind a
-  small "Filters" button. Paging is "Newer / Older" at the bottom.
+  History and search results: text filter, status chips, records grouped by day, per-row
+  correction menu. Other filters sit behind the "Filters" button.
 -->
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
