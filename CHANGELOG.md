@@ -4,6 +4,15 @@ All notable changes to Slate are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The main sticky shows your latest note instead of an empty page when it has no text
+  of its own.
+- Notes and the sticky behave like ordinary windows in Desktop layer placement, so Alt+Tab
+  and clicking away work as expected (Windows).
+
 ## [0.1.3] - 2026-12-16
 
 ### Fixed

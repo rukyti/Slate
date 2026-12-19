@@ -92,7 +92,7 @@ pub fn ensure_widget(app: &AppHandle, focus: bool) -> CmdResult<WebviewWindow> {
         });
 
     let mode = settings.widget.desktop_mode;
-    let below = mode != slate_core::models::DesktopMode::Normal;
+    let below = platform::starts_below(mode);
     let mut b = WebviewWindowBuilder::new(app, WIDGET, WebviewUrl::App("index.html".into()))
         .title("Slate")
         .decorations(false)

@@ -690,6 +690,32 @@ fn widget_text_note_is_created_on_first_save() {
 }
 
 #[test]
+fn sticky_without_a_note_takes_the_latest_closed_one() {
+    let (mut s, _) = setup();
+    assert!(s.take_widget_note().unwrap().is_none());
+    let empty = s.create_note(None, false).unwrap();
+    let open = s.create_note(None, true).unwrap();
+    s.save_note_content(open.id, "<div>On the desktop</div>")
+        .unwrap();
+    assert!(
+        s.take_widget_note().unwrap().is_none(),
+        "{} is empty",
+        empty.id
+    );
+
+    let closed = s.create_note(None, false).unwrap();
+    s.save_note_content(closed.id, "<div>Accessibility</div>")
+        .unwrap();
+    assert_eq!(s.take_widget_note().unwrap().unwrap().id, closed.id);
+    assert_eq!(s.settings().widget.note_id, Some(closed.id));
+    // Kept from then on.
+    s.save_note_content(open.id, "<div>Edited later</div>")
+        .unwrap();
+    s.set_note_open(open.id, false).unwrap();
+    assert_eq!(s.take_widget_note().unwrap().unwrap().id, closed.id);
+}
+
+#[test]
 fn migrates_v4_notes_to_task_sections() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("slate.sqlite3");

@@ -221,6 +221,24 @@ impl Store {
         }
     }
 
+    /// The main sticky's note. A sticky without one takes the most recently edited active note
+    /// that isn't open in its own window, so an existing note shows up instead of a blank page.
+    pub fn take_widget_note(&mut self) -> CoreResult<Option<Note>> {
+        if let Some(n) = self.widget_note()? {
+            return Ok(Some(n));
+        }
+        let latest = self
+            .list_notes(&NoteQuery::default())?
+            .into_iter()
+            .find(|n| !n.open && !n.content_text.trim().is_empty());
+        if let Some(n) = &latest {
+            let mut s = self.settings().clone();
+            s.widget.note_id = Some(n.id);
+            self.save_settings(s)?;
+        }
+        Ok(latest)
+    }
+
     /// Autosave of the main sticky's text. The note is created on the first save (so an unused
     /// sticky leaves nothing in the notes library), and again if the old one was archived or
     /// deleted. Returns the note, whether it changed, and whether settings changed.

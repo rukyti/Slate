@@ -91,7 +91,7 @@ pub fn open_note(app: AppHandle, id: i64) -> CmdResult<()> {
 
 #[tauri::command(async)]
 pub fn get_widget_note(state: State<'_, AppState>) -> CmdResult<Option<Note>> {
-    state.read(|s| s.widget_note())
+    state.write(|s| s.take_widget_note())
 }
 
 #[tauri::command(async)]

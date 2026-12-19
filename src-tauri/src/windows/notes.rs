@@ -140,7 +140,7 @@ pub fn show_note_window(
     let rect = saved
         .and_then(|p| validate_saved(&p, &monitors, NOTE_MIN, NOTE_DEFAULT, true))
         .or_else(|| new_note_rect(app, &monitors, near, note.id));
-    let below = !note.always_on_top && mode != DesktopMode::Normal;
+    let below = !note.always_on_top && platform::starts_below(mode);
     let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title("Slate note")
         .decorations(false)

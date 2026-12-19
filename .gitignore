@@ -5,3 +5,4 @@ src-tauri/gen/
 *.log
 /perf/raw/
 src-tauri/Microsoft.WebView2.FixedVersionRuntime.x64/
+crates/slate-core/bindings/

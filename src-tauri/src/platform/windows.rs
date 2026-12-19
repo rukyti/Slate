@@ -59,7 +59,7 @@ struct Entry {
     label: String,
     window: WebviewWindow,
     hwnd: isize,
-    /// Bottom or Desktop mode (Bottom mode alone is pinned to the bottom of the z-order).
+    /// Bottom mode: kept at the bottom of the z-order.
     bottom: bool,
     /// Desktop mode: raised over the shown desktop by the foreground hook.
     desktop: bool,
@@ -139,7 +139,7 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
     let (bottom, desktop) = match mode {
         None | Some(DesktopMode::Normal) => (false, false),
         Some(DesktopMode::Bottom) => (true, false),
-        Some(DesktopMode::Desktop) => (true, true),
+        Some(DesktopMode::Desktop) => (false, true),
     };
     {
         let mut g = entries();
@@ -159,9 +159,7 @@ fn apply_on_main(w: &WebviewWindow, mode: Option<DesktopMode>) {
         let _ = w.set_always_on_top(true);
     } else {
         let _ = w.set_always_on_top(false);
-        // Desktop mode stays an ordinary window: forcing it to HWND_BOTTOM hid it from view
-        // (behind other apps, or behind the desktop itself) as soon as another app was used.
-        let _ = w.set_always_on_bottom(bottom && !desktop);
+        let _ = w.set_always_on_bottom(bottom);
     }
     sync_hooks();
     // A window opened with focus (a new note, switching back from the dashboard) became the
@@ -186,14 +184,14 @@ pub fn widget_destroyed() {
     window_destroyed("widget");
 }
 
-/// The foreground hook is needed while any window is bottom-pinned, the minimise guard only
-/// in Desktop mode.
+/// The foreground hook is needed while any window is in Bottom or Desktop mode, the minimise
+/// guard only in Desktop mode.
 fn sync_hooks() {
     let (bottom, desktop) = {
         let g = entries();
         (g.iter().any(|e| e.bottom), g.iter().any(|e| e.desktop))
     };
-    set_hook(&FG_HOOK, bottom, EVENT_SYSTEM_FOREGROUND, 0);
+    set_hook(&FG_HOOK, bottom || desktop, EVENT_SYSTEM_FOREGROUND, 0);
     // SAFETY: trivial query of our own process id.
     let pid = unsafe { GetCurrentProcessId() };
     set_hook(&MIN_HOOK, desktop, EVENT_SYSTEM_MINIMIZESTART, pid);
@@ -269,7 +267,7 @@ fn sink(e: &Entry, fg: HWND) {
             }
         }
     }
-    if !e.desktop {
+    if e.bottom {
         let _ = e.window.set_always_on_bottom(true);
     }
     set_state(&e.label, false, false);

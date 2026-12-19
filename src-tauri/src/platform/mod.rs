@@ -173,6 +173,16 @@ pub fn apply_note_layer(app: &AppHandle, window: &WebviewWindow, mode: DesktopMo
     }
 }
 
+/// Whether `mode` pins a window below others from the moment it is created. Windows keeps
+/// Desktop mode an ordinary window (pinning it hid notes as soon as another app was used).
+pub fn starts_below(mode: DesktopMode) -> bool {
+    match mode {
+        DesktopMode::Normal => false,
+        DesktopMode::Bottom => true,
+        DesktopMode::Desktop => !cfg!(windows),
+    }
+}
+
 /// Called when a note window is destroyed.
 pub fn note_destroyed(label: &str) {
     #[cfg(windows)]
