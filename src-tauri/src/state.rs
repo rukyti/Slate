@@ -225,7 +225,6 @@ impl AppState {
 mod recovery {
     use super::*;
     use std::fs;
-    use std::io::Write;
 
     const SUFFIXES: [&str; 3] = ["", "-wal", "-shm"];
 
@@ -253,8 +252,8 @@ mod recovery {
         let tmp = with_suffix(db, ".restore-tmp");
         let result = (|| {
             fs::copy(backup, &tmp)?;
-            fs::OpenOptions::new().write(true).open(&tmp)?.flush()?;
-            fs::File::open(&tmp)?.sync_all()?;
+            // Windows needs write access to flush a file to disk.
+            fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
             fs::rename(&tmp, db)
         })();
         if let Err(e) = result {
