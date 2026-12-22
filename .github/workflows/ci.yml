@@ -62,8 +62,8 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: cargo test -p slate-core
-        run: cargo test -p slate-core --locked
+      - name: cargo test
+        run: cargo test --workspace --locked
 
       - name: Generated TS bindings are up to date
         if: runner.os == 'Linux'
